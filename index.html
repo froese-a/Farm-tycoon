@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Farm Tycoon</title>
+<meta name="claude:search" content="Ein Farm-Tycoon-Spiel in 3D auf Deutsch. Man sät und erntet Mais, Weizen, Gerste, Hafer und Roggen, versorgt Hühner, Kühe, Schafe und Schweine, angelt im Teich, verkauft auf dem Markt und baut den Hof aus. Bunter Low-Poly-Bauernhof von schräg oben, Aufbauspiel und Wirtschaftssimulation im Stil von Hay Day.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#a9dcee">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main id="stage" aria-label="Dein Hof">
+  <canvas id="view"></canvas>
+  <div id="marks"></div>
+  <div id="floats" aria-hidden="true"></div>
+</main>
+
+<header id="hud">
+  <h1>Farm Tycoon</h1>
+  <div id="level" class="chip"><b id="levelNo">1</b><span><i>Stufe</i><span class="bar"><span id="xpBar"></span></span></span></div>
+  <div id="money" class="chip"><span data-icon="muenze"></span><b id="moneyNo">0</b></div>
+  <button id="storage" class="chip" data-act="open" data-arg="markt" aria-label="Silo, öffnet den Markt"><span data-icon="silo"></span><span><b id="storeNo">0/60</b><span class="bar"><span id="storeBar"></span></span></span></button>
+</header>
+<button id="quest" data-act="open" data-arg="buch"></button>
+
+<div id="news" role="status" aria-live="polite"></div>
+
+<footer id="dock">
+  <div id="tools">
+    <div id="seeds" role="radiogroup" aria-label="Saatgut wählen"></div>
+    <button id="all" data-act="all" hidden></button>
+  </div>
+  <nav id="nav" aria-label="Hof">
+    <button data-act="open" data-arg="markt"><span data-icon="markt"></span>Markt</button>
+    <button data-act="open" data-arg="auftraege"><span data-icon="auftrag"></span>Aufträge<em id="orderDot" hidden></em></button>
+    <button data-act="fish"><span data-icon="angel"></span>Angeln</button>
+    <button data-act="open" data-arg="ausbau"><span data-icon="hammer"></span>Ausbau</button>
+    <button data-act="open" data-arg="buch"><span data-icon="buch"></span>Hofbuch</button>
+  </nav>
+</footer>
+
+<section id="sheet" hidden aria-labelledby="sheetTitle">
+  <div class="head"><h2 id="sheetTitle"></h2><button data-act="close" aria-label="Schließen"><span data-icon="zu"></span></button></div>
+  <div id="sheetBody"></div>
+</section>
+
+<section id="fishing" hidden aria-label="Angeln">
+  <p id="fishText" role="status"></p>
+  <div id="reel" hidden>
+    <div id="track"><span id="zone"></span><span id="prey"></span></div>
+    <div class="bar"><span id="catchBar"></span></div>
+  </div>
+  <div id="caught" hidden></div>
+  <div class="row"><button id="fishBtn" class="big"></button><button class="ghost" data-act="fishEnd">Aufhören</button></div>
+</section>
+
+<script src="vendor/three.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/icons.js"></script>
+<script src="js/models.js"></script>
+<script src="js/world.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/fishing.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
