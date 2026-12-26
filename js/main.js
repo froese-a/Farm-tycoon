@@ -17,8 +17,10 @@
     document.getElementById('news').innerHTML = '<div>Dieser Browser kann die 3D-Ansicht nicht starten. Bitte probiere einen aktuellen Browser mit WebGL.</div>';
     return;
   }
-  const fishing = new Fishing(sim, world);
-  const ui = new UI(sim, world, fishing, () => {
+  const player = new Player(sim, world);
+  world.crowd.player = player;
+  const fishing = new Fishing(sim, world, player);
+  const ui = new UI(sim, world, player, fishing, () => {
     wiped = true;
     try { localStorage.removeItem(KEY); } catch { /* war nie gespeichert */ }
     location.reload();
@@ -35,13 +37,17 @@
   save();
   if (blocked) ui.news('Dieser Browser speichert hier nichts. Dein Hof geht beim Schließen verloren.', false, 7000);
 
+  if (!sim.s.stats.got_weizen) ui.news(matchMedia('(pointer: coarse)').matches ? 'Zieh mit dem Daumen, um zu laufen. Folge dem gelben Pfeil.' : 'Lauf mit WASD, den Pfeiltasten oder gezogener Maus. Folge dem gelben Pfeil.', false, 8000);
+
   let last = Date.now(), tick = 0, saveT = 0;
   function frame() {
     const now = Date.now(), gone = Math.max(0, (now - last) / 1000);
     last = now;
-    if (gone > 5) away(gone); else sim.step(gone);
+    if (gone > 5) away(gone); else for (let t = gone; t > 0; t -= 0.1) sim.step(Math.min(0.1, t));
     const dt = Math.min(gone, 0.1);
     fishing.update(dt);
+    ui.control();
+    player.update(dt, player.questSpot());
     world.update(dt);
     ui.placeMarks();
     ui.countMoney(dt);
@@ -53,5 +59,5 @@
   addEventListener('resize', () => world.resize());
   addEventListener('pagehide', save);
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
-  window.game = { sim, world, ui, fishing };
+  window.game = { sim, world, player, ui, fishing };
 })();

@@ -4,8 +4,8 @@
   const { ITEMS, FISH, clamp } = Farm, $ = (id) => document.getElementById(id);
 
   class Fishing {
-    constructor(sim, world) {
-      this.sim = sim; this.world = world; this.stage = 'off'; this.held = false;
+    constructor(sim, world, player) {
+      this.sim = sim; this.world = world; this.player = player; this.stage = 'off'; this.held = false;
       const b = $('fishBtn');
       const down = () => { if (this.stage === 'reel') this.held = true; else this.press(); };
       const up = () => (this.held = false);
@@ -22,12 +22,13 @@
       b.addEventListener('click', (e) => { if (e.detail === 0 && e.pointerType === '' && this.stage !== 'reel') this.press(); });
     }
     open() {
-      if (this.sim.free < 1) return this.sim.fail('Das Silo ist voll. Verkaufe erst etwas auf dem Markt.');
+      if (this.sim.free < 1) return this.sim.fail('Dein Korb ist voll. Bring die Ware erst in den Laden.');
       document.body.classList.add('angling');
       $('fishing').hidden = false;
-      const back = { x: this.world.goal.x, z: this.world.goal.z, dist: this.world.goal.dist };
-      const p = this.world.place('pond'), tall = this.world.w / this.world.h < 0.9;
-      this.world.lookAt(p.x, p.z + (tall ? 3.5 : 2.5), tall ? 46 : 34);
+      const back = { dist: this.world.goal.dist };
+      const p = { x: Farm.MAP.POND[0], z: Farm.MAP.POND[1] }, tall = this.world.w / this.world.h < 0.9;
+      this.world.lookAt(p.x, p.z + (tall ? 3 : 1.8), tall ? 40 : 32);
+      this.player.fish(true);
       this.back = back;
       this.cast();
       $('fishBtn').focus({ preventScroll: true });
@@ -35,6 +36,7 @@
     close() {
       if (this.back) Object.assign(this.world.goal, this.back); // Kamera zurück zum Hof
       this.back = null;
+      this.player.fish(false);
       this.stage = 'off'; this.held = false;
       this.world.bobber.visible = this.world.bite = false;
       $('fishing').hidden = true;
@@ -57,7 +59,7 @@
     press() {
       if (this.stage === 'wait') { Sound.play('fail'); this.cast('Zu früh! Erst anschlagen, wenn die Pose zuckt.'); }
       else if (this.stage === 'bite') this.startReel();
-      else if (this.stage === 'done' || this.stage === 'lost') { if (this.t <= 0) { if (this.sim.free < 1) { this.close(); this.sim.fail('Das Silo ist voll. Verkaufe erst etwas auf dem Markt.'); } else this.cast(); } }
+      else if (this.stage === 'done' || this.stage === 'lost') { if (this.t <= 0) { if (this.sim.free < 1) { this.close(); this.sim.fail('Dein Korb ist voll. Bring die Ware erst in den Laden.'); } else this.cast(); } }
     }
     startReel() {
       this.prey = this.sim.rollFish();
@@ -99,7 +101,7 @@
       const { id, kg } = this.prey, record = kg > ((this.sim.s.album[id] || {}).max || 0);
       this.stage = 'done'; this.t = 0.4; this.held = false;
       this.sim.landFish(this.prey);
-      $('caught').innerHTML = `${iconSpan(id)}<div><b>${ITEMS[id].name}</b>${kg.toLocaleString('de-DE')} kg${record ? ', dein neuer Rekord' : ''}<br>Marktpreis ${this.sim.price(id)}</div>`;
+      $('caught').innerHTML = `${iconSpan(id)}<div><b>${ITEMS[id].name}</b>${kg.toLocaleString('de-DE')} kg${record ? ', dein neuer Rekord' : ''}<br>Preis im Laden: ${ITEMS[id].base}</div>`;
       this.show('Gefangen!', 'Nochmal');
     }
   }

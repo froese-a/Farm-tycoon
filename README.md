@@ -6,25 +6,29 @@ Ein 3D-Bauernhof-Spiel für den Browser, am Computer und auf dem Handy.
 
 ## Was man tun kann
 
-- **Getreide:** Mais, Weizen, Gerste, Hafer und Roggen säen und ernten, auf bis zu 9 Feldern
-- **Tiere:** Hühner, Kühe, Schafe und Schweine füttern. Jede Art frisst ein anderes Getreide und liefert Eier, Milch, Wolle oder Trüffel
-- **Angeln:** auf den Biss warten, anschlagen, den Fisch halten. Sechs Arten, die seltenen brauchen eine bessere Angel
-- **Handel:** schwankende Marktpreise und Kundenaufträge
-- **Ausbau:** Silo, Angel, Bewässerung, Traktor und Stallhilfe, bis der Hof von selbst läuft
-- Dazu 19 Ziele, Stufen, Regen, Tag und Nacht
+Du läufst mit deiner Bauernfigur über den Hof. Alles geschieht dort, wo du stehst.
 
-Der Spielstand liegt im Browser (`localStorage`). Der Hof arbeitet bis zu 8 Stunden weiter, wenn das Spiel zu ist.
+- **Ernten:** durch reife Felder mit Weizen, Mais, Gerste, Hafer und Roggen laufen, die Ware landet im Korb
+- **Tiere:** Hühnern, Kühen, Schafen und Schweinen Getreide bringen und Eier, Milch, Wolle oder Trüffel mitnehmen
+- **Angeln:** am Steg auf den Biss warten, anschlagen, den Fisch halten. Die seltenen Arten brauchen eine bessere Angel
+- **Hofladen:** Auslagen füllen, Kunden an der Kasse bedienen, Geld einsammeln, den Lieferwagen beladen
+- **Ausbauen:** auf gestrichelten Plätzen stehen bleiben, um Felder, Ställe, Ausrüstung und Personal zu kaufen
+- **Fuchs verjagen:** Er stiehlt Ware aus dem Laden
+
+Der Spielstand liegt im Browser (`localStorage`). Mit Personal läuft der Hof bis zu 8 Stunden weiter, wenn das Spiel zu ist.
 
 ## Bedienung
 
-Tippen oder klicken zum Säen, Ernten, Füttern und Sammeln. Ziehen verschiebt den Hof, zwei Finger oder Mausrad zoomen. Tastatur: `1` bis `5` wählen Saatgut, Pfeile verschieben, `+` und `-` zoomen, Leertaste beim Angeln, `Esc` schließt.
+Handy: mit dem Daumen ziehen, um zu laufen, oder auf eine Stelle tippen. Zwei Finger zoomen. Computer: `WASD`, Pfeiltasten oder gezogene Maus, Mausrad zum Zoomen, `E` zum Angeln, `H` für das Hofbuch.
 
 ## Aufbau
 
 | Datei | Inhalt |
 | --- | --- |
-| `js/sim.js` | Spielregeln, Preise, Zeiten, Ziele (hier lässt sich die Balance ändern) |
+| `js/sim.js` | Spielregeln, Lageplan, Preise, Zeiten, Ziele (hier lässt sich die Balance ändern) |
 | `js/models.js`, `js/world.js` | 3D-Modelle, Hof, Kamera, Licht, Wetter |
+| `js/player.js` | Spielfigur, Laufen, Hindernisse |
+| `js/crowd.js` | Ware, Kunden, Personal, Fuchs, Bauplätze |
 | `js/ui.js`, `js/fishing.js` | Anzeigen, Fenster, Eingaben, Angeln |
 | `js/icons.js`, `js/sound.js` | Symbole und Klänge |
 | `js/main.js` | Start, Speichern, Zeitschleife |
