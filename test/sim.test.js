@@ -46,7 +46,7 @@ test('Bauplatz: Geld fließt beim Draufstehen, auch in Raten', () => {
 
 test('jede Tierart frisst ihr Getreide und liefert ihr Produkt', () => {
   for (const a in ANIMALS) {
-    const g = game(); g.finish('pen_' + a); g.s.foxIn = 1e9;
+    const g = game(); g.finish('pen_' + a);
     g.s.carry = Array(4).fill(ANIMALS[a].feed);
     run(g, 60, MAP.gate(a));
     assert.equal(g.s.pens[a].food, 0);
@@ -75,15 +75,17 @@ test('Lieferwagen nimmt nur, was bestellt ist', () => {
   assert.equal(g.s.stats.orders, 1);
 });
 
-test('der Fuchs stiehlt und lässt sich fangen', () => {
-  const g = game(); g.finish('pen_huhn'); g.s.stands.weizen = { weizen: 10 }; g.s.foxIn = 0;
-  g.player = [20, -10]; g.step(0.1);
-  assert.ok(g.fox);
-  for (let i = 0; i < 300 && !g.fox.loot.length; i++) g.step(0.1);
-  assert.ok(g.fox.loot.length);
-  g.player = [g.fox.x, g.fox.z]; g.step(0.1);
-  assert.equal(g.fox, null);
-  assert.equal(g.s.stats.fox, 1);
+test('Drüberlaufen kostet nichts, und nach einem Kauf muss man erst weitergehen', () => {
+  const g = game(); g.s.money = 5000;
+  for (let i = 0; i < 30; i++) g.act(...MAP.fieldPos(1), 0.1, false);
+  assert.equal(g.s.money, 5000);
+  const at = UPGRADES.basket.at; g.finish('field1');
+  const m = g.s.money;
+  for (let i = 0; i < 60; i++) g.act(...at, 0.1, true);
+  assert.equal(g.s.up.basket, 1); assert.equal(g.s.money, m - 60);
+  g.act(...at, 0.1, false);
+  for (let i = 0; i < 30; i++) g.act(...at, 0.1, true);
+  assert.equal(g.s.up.basket, 2);
 });
 
 test('mit vollem Personal läuft der Hof allein, auch beim Nachholen', () => {
@@ -107,6 +109,8 @@ test('Spielstand übersteht Speichern, alte und kaputte Stände werden übernomm
   const old = new Sim({ v: 1, money: 500, owned: 5, pens: { huhn: { n: 3 } }, store: { mais: 10 }, up: { silo: 2, tractor: 1 }, stats: { fish: 4 }, album: { hecht: { n: 1, max: 9 } } }, rng()).s;
   assert.ok(old.built.field4 && old.built.pen_huhn && old.built.dock && !old.built.field5);
   assert.equal(old.pens.huhn.n, 3); assert.ok(old.money >= 560); assert.equal(old.album.hecht.max, 9);
+  assert.equal(new Sim({ ...g.s, quest: 17, foxIn: 50 }, rng()).s.quest, 16);
+  assert.equal(new Sim({ ...g.s, quest: 17 }, rng()).s.quest, 17);
   const bad = new Sim({ v: 2, money: 'x', fields: [{ g: 9 }], carry: ['nix'], stands: { mais: { wels: 3, mais: 99 } }, order: { want: [] }, pens: null }, rng()).s;
   assert.equal(bad.money, 0); assert.deepEqual(bad.carry, []); assert.deepEqual(bad.stands.mais, { mais: 16 }); assert.equal(bad.order, null);
 });

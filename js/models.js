@@ -317,11 +317,6 @@
     part(box, '#b8322a', { p: [0, 0.48, 0], s: [1.8, 0.92, 0.65] }), part(box, '#fff6e6', { p: [0, 0.97, 0], s: [1.95, 0.08, 0.78] }), part(box, '#ffc928', { p: [0, 0.5, 0.34], s: [1.3, 0.4, 0.04] }),
     part(box, '#4a4a58', { p: [0.45, 1.12, 0], s: [0.5, 0.24, 0.4] }), part(box, '#bfe4ee', { p: [0.45, 1.34, 0.05], r: [-0.3, 0, 0], s: [0.42, 0.26, 0.05] }),
   ]);
-  const fox = () => merge([
-    part(smooth, '#e8742a', { p: [0, 0.5, 0], s: [0.5, 0.23, 0.22] }), part(smooth, '#fff3e0', { p: [0.2, 0.43, 0], s: [0.25, 0.18, 0.17] }), part(smooth, '#e8742a', { p: [0.52, 0.74, 0], s: [0.23, 0.2, 0.21] }), part(cone, '#fff3e0', { p: [0.77, 0.69, 0], r: [0, 0, -Math.PI / 2], s: [0.1, 0.24, 0.09] }), part(ball, '#1c1a18', { p: [0.89, 0.69, 0], s: 0.04 }),
-    ...[1, -1].flatMap((k) => [part(cone, '#e8742a', { p: [0.46, 0.98, k * 0.12], s: [0.08, 0.22, 0.08] }), part(cone, '#3a2a22', { p: [0.46, 1.05, k * 0.12], s: [0.04, 0.1, 0.04] })]), ...eyes(0.68, 0.79, 0.11, 0.035),
-    part(smooth, '#e8742a', { p: [-0.68, 0.66, 0], r: [0, 0, -0.6], s: [0.34, 0.15, 0.15] }), part(smooth, '#fff3e0', { p: [-0.93, 0.83, 0], r: [0, 0, -0.6], s: [0.15, 0.11, 0.11] }), ...legs('#3a2a22', 0.3, 0.12, 0.34, 0.09),
-  ]);
   // Gestrichelter Rahmen am Boden
   function padFrame() {
     const o = [];
@@ -352,5 +347,5 @@
   };
   const fish = () => merge([part(smooth, '#2b6e80', { s: [0.42, 0.08, 0.15] }), part(blade, '#2b6e80', { p: [-0.48, 0, 0], r: [0, 0, -Math.PI / 2], s: [0.2, 0.25, 0.04] })]);
 
-  window.Models = { part, merge, box, ball, smooth, tube, cone, pyramid, blade, plants, animals, barn, house, houseWindows, silo, mill, millSails, tractor, truck, tree, fence, shed, trough, dock, fish, person, rod, ROD_TIP, goods, shopFloor, stand, desk, fox, padFrame };
+  window.Models = { part, merge, box, ball, smooth, tube, cone, pyramid, blade, plants, animals, barn, house, houseWindows, silo, mill, millSails, tractor, truck, tree, fence, shed, trough, dock, fish, person, rod, ROD_TIP, goods, shopFloor, stand, desk, padFrame };
 })();

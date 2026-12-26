@@ -1,4 +1,4 @@
-/* Alles, was sich im Hofladen bewegt: Ware, Kunden, Personal, Fuchs, Geld und Bauplätze */
+/* Alles, was sich im Hofladen bewegt: Ware, Kunden, Personal, Geld und Bauplätze */
 (function () {
   'use strict';
   const T = THREE, M = Models, { MAP, ITEMS, KINDS, ANIMALS, SHELF, TROUGH } = Farm;
@@ -25,7 +25,6 @@
       this.clerk = this.person({ shirt: '#3d7f2d', pants: '#4a4a58', hair: '#e2b74c', apron: true });
       this.helper = this.person({ shirt: '#f59a1b', pants: '#2a63a8', hat: '#e2b74c' });
       this.driver = this.person({ shirt: '#ffffff', pants: '#2a63a8', hat: '#3d7f2d' });
-      this.fox = new T.Mesh(M.fox(), world.mat); this.fox.castShadow = true; this.fox.visible = false; world.scene.add(this.fox);
       // Bauplätze: Rahmen und Füllung
       this.padGeo = { frame: M.padFrame(), fill: new T.PlaneGeometry(1.7, 1.7).rotateX(-Math.PI / 2) };
       this.white = new T.MeshBasicMaterial({ color: '#ffffff' });
@@ -129,13 +128,6 @@
         m.position.set(p.x, 0.08 + (w.moving ? Math.abs(Math.sin(t * 18)) * 0.05 : 0), p.z); m.rotation.y = p.face;
         p.group.position.set(p.x - c * 0.35, 0.6, p.z - q * 0.35); p.legs.forEach((l) => (l.rotation.z = 1.4));
         w.carry.forEach((it, i) => this.put(it, p.x - c * (1.5 + Math.floor((i % 6) / 3) * 0.45) - q * ((i % 3) - 1) * 0.42, 0.75 + Math.floor(i / 6) * 0.24, p.z - q * (1.5 + Math.floor((i % 6) / 3) * 0.45) + c * ((i % 3) - 1) * 0.42, p.face));
-      }
-      // Fuchs
-      const f = g.fox; this.fox.visible = !!f;
-      if (f) {
-        if (f.dx !== undefined) this.fox.rotation.y = Math.atan2(-f.dz, f.dx);
-        this.fox.position.set(f.x, 0.06 + (f.moving ? Math.abs(Math.sin(t * 13)) * 0.22 : 0), f.z);
-        f.loot.forEach((it, i) => this.put(it, f.x, 0.85 + i * 0.22, f.z, this.fox.rotation.y, 0.9));
       }
       // Fliegende Ware
       this.flights = this.flights.filter((q) => {

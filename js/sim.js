@@ -78,7 +78,6 @@
     { text: 'Baue Gerste an', goal: 1, stat: 'b_field2', money: 50 },
     { text: 'Kaufe den Kuhstall', goal: 1, stat: 'b_pen_kuh', money: 100 },
     { text: 'Hole den Traktor mit Fahrer', goal: 1, stat: 'u_tractor', money: 200 },
-    { text: 'Verjage einen diebischen Fuchs', goal: 1, stat: 'fox', money: 200 },
     { text: 'Bediene 100 Kunden', goal: 100, stat: 'served', money: 300, at: 'desk' },
     { text: 'Kaufe den Schafstall', goal: 1, stat: 'b_pen_schaf', money: 400 },
     { text: 'Kaufe den Schweinestall', goal: 1, stat: 'b_pen_schwein', money: 600 },
@@ -93,7 +92,7 @@
   function newState() {
     const s = {
       v: 2, money: 0, clock: 60, fields: [], built: { field0: 1 }, paid: {}, pens: {}, stands: {}, carry: [], cash: 0,
-      up: {}, order: null, orderT: 20, quest: 0, stats: {}, album: {}, rain: 0, rainIn: 150, foxIn: 200, sound: true, saved: 0,
+      up: {}, order: null, orderT: 20, quest: 0, stats: {}, album: {}, rain: 0, rainIn: 150, sound: true, saved: 0,
     };
     for (let i = 0; i < 9; i++) s.fields.push({ g: i ? 0 : 1, n: i ? 0 : YIELD });
     for (const a in ANIMALS) s.pens[a] = { n: 0, food: 0, out: 0, p: 0 };
@@ -127,9 +126,10 @@
     if (!raw || typeof raw !== 'object') return s;
     if (raw.v === 1) return repair(fromV1(raw));
     if (raw.v !== 2) return s;
-    for (const k of ['money', 'clock', 'cash', 'orderT', 'rain', 'rainIn', 'foxIn']) s[k] = num(raw[k], s[k]);
+    for (const k of ['money', 'clock', 'cash', 'orderT', 'rain', 'rainIn']) s[k] = num(raw[k], s[k]);
     s.saved = num(raw.saved, 0, 1e15); // Zeitstempel in Millisekunden
-    s.quest = int(raw.quest, QUESTS.length); s.sound = raw.sound !== false;
+    // Ältere Stände (erkennbar an foxIn) hatten an Stelle 15 ein Ziel mehr
+    s.quest = Math.min(QUESTS.length, int(raw.quest, 99) - (raw.foxIn !== undefined && raw.quest > 15 ? 1 : 0)); s.sound = raw.sound !== false;
     for (const b in BUILDS) if (raw.built && raw.built[b]) s.built[b] = 1;
     for (const u in UPGRADES) s.up[u] = int(raw.up && raw.up[u], UPGRADES[u].costs.length);
     s.fields.forEach((f, i) => { const r = (raw.fields && raw.fields[i]) || {}; f.g = num(r.g, 0, 1); f.n = f.g >= 1 ? clamp(int(r.n, YIELD), 1, YIELD) : 0; });
@@ -147,7 +147,7 @@
   class Sim {
     constructor(state, rng = Math.random) {
       this.rng = rng; this.s = repair(state); this.listeners = []; this.quiet = false;
-      this.customers = []; this.nextCustomer = 2; this.ids = 1; this.serveT = 0; this.fox = null; this.pad = null; this.tick = 0;
+      this.customers = []; this.nextCustomer = 2; this.ids = 1; this.serveT = 0; this.pad = null; this.bought = false; this.tick = 0;
       this.player = null; // [x, z], solange jemand spielt
       this.workers = {
         tractor: { x: -1, z: -8, carry: [], path: [], st: 'idle', speed: 5.5 },
@@ -224,14 +224,15 @@
     act(x, z, dt, still = true) {
       const s = this.s, me = [x, z];
       this.player = me;
-      // Bauplatz: Geld fließt, solange man darauf steht
-      const pad = still ? this.pads().find((p) => dist(me, [p.x, p.z]) < (p.id.startsWith('field') ? 1.7 : 0.95)) : null;
+      // Bauplatz: Geld fließt nur, solange man darauf stehen bleibt
+      if (!still) this.bought = false; // nach einem Kauf erst weitergehen, bevor der nächste beginnt
+      const pad = still && !this.bought ? this.pads().find((p) => dist(me, [p.x, p.z]) < (p.id.startsWith('field') ? 1.7 : 0.95)) : null;
       this.pad = pad ? pad.id : null;
       if (pad && s.money > 0) {
         const n = Math.min(pad.left, s.money, Math.max(1, Math.ceil((pad.cost * dt) / 1.1)));
         s.money -= n; s.paid[pad.id] = (s.paid[pad.id] || 0) + n;
         this.emit('pay', { x: pad.x, z: pad.z });
-        if (s.paid[pad.id] >= pad.cost) this.finish(pad.id);
+        if (s.paid[pad.id] >= pad.cost) { this.bought = true; this.finish(pad.id); }
       }
       if (s.cash > 0 && dist(me, CASH) < 1.6) {
         const n = s.cash;
@@ -440,30 +441,6 @@
       if (best) w.path = w.st === 'fetch' ? (w.z > 9.5 ? [[w.x, 12], [w.x + 1.45, 12], [w.x + 1.45, 8.9], [STANDS[ANIMALS[best].feed][0], 8.9]] : this.toStand(w, ANIMALS[best].feed)) : [...(w.z > 9.5 ? [[w.x + 1.45, 12], [w.x + 1.45, 8.9]] : []), [3.4, w.z > 9.5 ? 8.9 : w.z], [3.4, gate(best)[1]], gate(best)];
     }
 
-    // ---- Der diebische Fuchs ----
-    prowl(dt) {
-      const s = this.s;
-      if (!this.fox) {
-        if (!this.player || !s.built.pen_huhn || (s.foxIn -= dt) > 0) return;
-        const k = this.kinds().sort((a, b) => this.stock(b) - this.stock(a))[0];
-        s.foxIn = 110 + this.rng() * 90;
-        if (this.stock(k) < 3) return;
-        this.fox = { id: 0, x: DOOR[0], z: 16, lane: false, path: [], speed: 4.4, loot: [], t: 0 };
-        this.walk(this.fox, k);
-        this.emit('fox', { st: 'come' });
-        return;
-      }
-      const f = this.fox, there = this.go(f, dt), near = this.player && dist(this.player, [f.x, f.z]) < 1.5;
-      if (near) {
-        for (const i of f.loot) if (this.stock(kindOf(i)) < SHELF) this.shelve(i);
-        const bonus = 20 + 5 * this.kinds().length + f.loot.reduce((a, i) => a + ITEMS[i].base, 0);
-        s.money += bonus; this.fox = null;
-        this.emit('fox', { st: 'caught', sum: bonus, x: f.x, z: f.z }); this.count('fox');
-      } else if (there && f.st === 'walk') {
-        if ((f.t += dt) > 0.5) { f.t = 0; const item = f.loot.length < 4 ? this.unshelve(f.k) : null; if (item) { f.loot.push(item); this.emit('item', { item, from: [STANDS[f.k][0], 1, STANDS[f.k][1]], to: f }); } else { this.leave(f); f.speed = 4.9; } }
-      } else if (there) { this.fox = null; if (f.loot.length) this.emit('fox', { st: 'gone', n: f.loot.length }); }
-    }
-
     makeOrder() {
       const pool = this.kinds().filter((k) => k !== 'fisch' || this.s.stats.fish), want = [];
       for (let n = Math.min(pool.length, 1 + Math.floor(this.rng() * 2.5)); n > 0; n--) want.push([pool.splice(Math.floor(this.rng() * pool.length), 1)[0], 0, 0]);
@@ -490,7 +467,7 @@
         while (p.p >= 1) { p.p -= 1; if (p.food && p.out < PEN_OUT) { p.food--; p.out++; } else p.p = 0; }
       }
       if (!s.order && s.built.pen_huhn && (s.orderT -= dt) <= 0) { s.order = this.makeOrder(); this.emit('order'); }
-      this.shop(dt); this.drive(this.workers.tractor, dt); this.tend(this.workers.helper, dt); this.prowl(dt);
+      this.shop(dt); this.drive(this.workers.tractor, dt); this.tend(this.workers.helper, dt);
     }
     // Zeit nachholen, während das Spiel zu war (höchstens 8 Stunden). Die Einnahmen warten an der Kasse.
     catchUp(seconds) {

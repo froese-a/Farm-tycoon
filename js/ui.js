@@ -99,7 +99,7 @@
     // ---- Schilder in der Landschaft ----
     listMarks() {
       const g = this.sim, s = g.s, out = [], add = (id, x, y, z, cls, html) => out.push({ id, x, y, z, cls, html });
-      for (const p of g.pads()) add(p.id, p.x, p.id.startsWith('field') ? 1.2 : 1, p.z, s.money ? 'pad' : 'pad poor', `<i>${icon(p.icon)}${p.name}</i><b>${coin(p.left)}</b>`);
+      for (const p of g.pads()) add(p.id, p.x, 0.1, p.z + (p.id.startsWith('field') ? 2 : 1.45), s.money ? 'pad' : 'pad poor', `<i>${icon(p.icon)}${p.name}</i><b>${coin(p.left)}</b>`);
       for (const k of KINDS) if (g.open(k)) {
         const [x, z] = MAP.STANDS[k], n = g.stock(k);
         if (!n) add('s_' + k, x, 1.5, z, 'need', icon(k === 'fisch' ? 'karpfen' : k)); else if (n >= SHELF) add('s_' + k, x, 2, z, 'full', 'Voll');
@@ -112,7 +112,6 @@
       if (s.order && this.world.truckT < 0) add('truck', MAP.TRUCK[0], 2.9, MAP.TRUCK[1], 'order', `${s.order.want.map(([k, n, h]) => `<i class="${h >= n ? 'ok' : ''}">${icon(k === 'fisch' ? 'karpfen' : k)}${h}/${n}</i>`).join('')}<b>${coin(s.order.pay)}</b>`);
       add('silo', MAP.SILO_SPOT[0], 0.9, MAP.SILO_SPOT[1] + 0.6, 'sign', 'Rest für halben Preis');
       if (s.cash) add('cash', MAP.CASH[0], 1.3, MAP.CASH[1], 'cash', coin(s.cash));
-      if (g.fox) add('fox', g.fox.x, 1.9, g.fox.z, 'sign', 'Fuchs!');
       if (g.free < 1) add('me', this.player.x, 3.1 + g.cap * 0.13, this.player.z, 'full', 'Korb voll');
       return out;
     }
@@ -155,11 +154,6 @@
       if (e.type === 'deliver') { Sound.play('deliver'); this.news(`<b>Lieferung unterwegs</b>${fmt(e.sum)} Münzen verdient`, true); }
       if (e.type === 'quest') { Sound.play('level'); this.news(`<b>Ziel geschafft</b>${fmt(e.money)} Münzen Belohnung`, true, 2600); }
       if (e.type === 'rain') this.news('Es regnet. Das Getreide wächst jetzt schneller.');
-      if (e.type === 'fox') {
-        if (e.st === 'come') { Sound.play('bite'); this.news('<b>Ein Fuchs schleicht zum Laden!</b>Lauf zu ihm und verjage ihn.', true, 5000); }
-        if (e.st === 'caught') { Sound.play('deliver'); this.news(`<b>Fuchs verjagt</b>${fmt(e.sum)} Münzen Belohnung`, true); }
-        if (e.st === 'gone') { Sound.play('lost'); this.news(`Der Fuchs ist mit ${e.n} Stück Ware entwischt.`); }
-      }
     }
 
     // ---- Kopfzeile und Hofbuch ----
@@ -206,9 +200,9 @@
       return `<h3>${q ? `Ziel ${s.quest + 1} von ${QUESTS.length}` : 'Alle Ziele geschafft'}</h3><p>${q ? `${q.text} (${fmt(q.have)}/${fmt(q.goal)}). Belohnung: ${fmt(q.money)} Münzen` : 'Dein Hof ist der schönste weit und breit.'}</p>
         <h3>Im Hofladen</h3><div class="want">${g.kinds().map((k) => `<span>${icon(k === 'fisch' ? 'karpfen' : k)}${g.stock(k)}/${SHELF} ${kindName(k)}</span>`).join('')}</div>
         <h3>Fischalbum</h3><div class="album">${Object.keys(FISH).map((f) => { const a = s.album[f]; return `<div class="${a ? '' : 'unseen'}">${icon(f)}${a ? FISH[f].name : 'Unbekannt'}<small>${a ? `${fmt(a.n)}-mal, bis ${a.max.toLocaleString('de-DE')} kg` : FISH[f].rod ? `ab Angel ${FISH[f].rod + 1}` : 'noch nicht gefangen'}</small></div>`; }).join('')}</div>
-        <h3>Dein Hof in Zahlen</h3><p>Münzen verdient: ${n('earned')}<br>Kunden bedient: ${n('served')}<br>Lieferungen: ${n('orders')}<br>Fische gefangen: ${n('fish')}<br>Füchse verjagt: ${n('fox')}</p>
+        <h3>Dein Hof in Zahlen</h3><p>Münzen verdient: ${n('earned')}<br>Kunden bedient: ${n('served')}<br>Lieferungen: ${n('orders')}<br>Fische gefangen: ${n('fish')}</p>
         <h3>So geht es</h3><p>Zieh mit dem Daumen, um zu laufen, oder tippe auf eine Stelle. Am Computer gehen auch WASD und die Pfeiltasten.</p>
-        <p>Lauf durch reife Felder, um zu ernten. Trag das Getreide zu seiner Auslage im Hofladen oder zu den Tieren. Steh an der Kasse, um Kunden zu bedienen, und hol dir das Geld daneben ab. Auf gestrichelten Plätzen bleibst du stehen, um zu kaufen.</p>
+        <p>Lauf durch reife Felder, um zu ernten. Trag das Getreide zu seiner Auslage im Hofladen oder zu den Tieren. Steh an der Kasse, um Kunden zu bedienen, und hol dir das Geld daneben ab. Auf gestrichelten Plätzen bleibst du kurz stehen, um zu kaufen. Beim Drüberlaufen wird kein Geld ausgegeben.</p>
         <p>Übrige Ware nimmt der Landhandel am Silo zum halben Preis. Mit Personal läuft der Hof bis zu 8 Stunden weiter, wenn das Spiel zu ist.</p>
         <h3>Einstellungen</h3><div class="row"><button class="btn light" data-act="sound">Ton ist ${s.sound ? 'an' : 'aus'}</button><button class="btn ${this.sureReset ? 'warn' : 'light'}" data-act="reset">${this.sureReset ? 'Wirklich alles löschen?' : 'Neu anfangen'}</button></div>`;
     }
