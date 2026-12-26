@@ -1,16 +1,15 @@
 /* Der Hof in 3D: Aufbau der Szene, Kamera, Tageslicht, Regen, Bewegung. */
 (function () {
   'use strict';
-  const T = THREE, M = Models, { CROPS, ANIMALS, clamp } = Farm;
+  const T = THREE, M = Models, { CROPS, ANIMALS, MAP, FIELD_CROPS, YIELD, clamp } = Farm;
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let seedN = 11;
   const rnd = () => ((seedN = (seedN * 16807) % 2147483647) / 2147483647); // Landschaft immer gleich
 
   const FIELD = 5.2;
-  const fieldPos = (i) => new T.Vector3(-14.5 + (i % 3) * 6.3, 0, 4.8 - Math.floor(i / 3) * 6.3);
-  const PENS = { huhn: [9, 1.8], kuh: [18, 1.8], schaf: [9, -6.6], schwein: [18, -6.6] };
-  const PEN_W = 7.6, PEN_D = 7;
-  const POND = [11.5, 13.2], STALL = [-8.5, 13.6], ROAD_Z = 18.6;
+  const fieldPos = (i) => { const [x, z] = MAP.fieldPos(i); return new T.Vector3(x, 0, z); };
+  const { PENS, PEN_W, PEN_D, POND, TRUCK } = MAP, ROAD_Z = 18.6;
+  const APPLES = [[-19.5, 11, 1], [-20.5, 5, 0.9], [-20, -1.5, 1.05], [-20.5, -8, 0.95], [20, -13.5, 1], [23.5, 9.5, 1]];
   const PLANTS = { weizen: 9, mais: 6, gerste: 9, hafer: 8, roggen: 9 }; // Pflanzen pro Reihe
 
   class World {
@@ -32,6 +31,7 @@
       this.mat = new T.MeshLambertMaterial({ vertexColors: true });
       this.flat = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true });
       this.buildLight(); this.buildLand(); this.buildFields(); this.buildYard(); this.buildPens(); this.buildPond(); this.buildFx();
+      this.crowd = new Crowd(this, sim);
       this.resize();
       this.frameAll();
     }
@@ -83,10 +83,10 @@
       for (let x = -120; x < 120; x += 5) path(x, ROAD_Z, 2, 0.16, '#f4eee0', 0.05);
       path(3.4, 3.6, 2.4, 26.6, '#d9b983', 0.03);
       path(-4, -11.2, 16, 2.6, '#d9b983', 0.035);
-      path(STALL[0], 15.6, 5, 2.6, '#d9b983', 0.03);
+      path(5, 7.3, 3.4, 1.6, '#d9b983', 0.032);
       // Bäume und Blumen
       const free = (x, z) => !(x > -21 && x < 25 && z > -19 && z < 21.5);
-      const spots = { laub: [], tanne: [], apfel: [[-19.5, 11, 1], [-20.5, 5, 0.9], [-20, -1.5, 1.05], [-20.5, -8, 0.95], [20, -13.5, 1], [23.5, 9.5, 1]] };
+      const spots = { laub: [], tanne: [], apfel: APPLES };
       for (let i = 0; i < 230; i++) {
         const a = rnd() * 6.283, r = 27 + rnd() * 62, x = Math.cos(a) * r, z = Math.sin(a) * r * 0.9 - 6;
         if (!free(x, z) || Math.abs(z - ROAD_Z) < 4 || (z > 21 && z < 60 && Math.abs(x) < 46)) continue;
@@ -96,7 +96,7 @@
       const flowers = { '#ffffff': [], '#ffd23c': [], '#f27ba5': [] }, tufts = [];
       for (let i = 0; i < 420; i++) {
         const x = -30 + rnd() * 62, z = -17 + rnd() * 33;
-        if ((x > -18.2 && x < 4.9 && z > -11 && z < 8) || (x > 4 && x < 22.6 && z > -11 && z < 6) || Math.hypot(x - POND[0], (z - POND[1]) * 1.6) < 8.2 || z < -10 || (z > 11 && x < -5 && x > -12) || Math.abs(x - 3.4) < 1.6) continue;
+        if ((x > -18.2 && x < 4.9 && z > -11 && z < 8) || (x > 4 && x < 22.6 && z > -11 && z < 6) || Math.hypot(x - POND[0], (z - POND[1]) * 1.6) < 8.2 || z < -10 || (z > 8.4 && x < 3) || Math.abs(x - 3.4) < 1.6) continue;
         if (i % 3) tufts.push([x, z, 0.7 + rnd() * 0.6]); else flowers[Object.keys(flowers)[i % 9 / 3]].push([x, z, 0.8 + rnd() * 0.5]);
       }
       this.instances(M.merge([-0.3, 0, 0.3].map((k) => M.part(M.blade, '#69a83c', { p: [k * 0.4, 0.16, k * 0.2], r: [0, 0, -k], s: [0.05, 0.36, 0.03] }))), tufts, false);
@@ -139,22 +139,23 @@
       return m;
     }
     syncField(i) {
-      const f = this.fields[i], s = this.sim.s.fields[i], mine = i < this.sim.s.owned;
+      const f = this.fields[i], s = this.sim.s.fields[i], mine = !!this.sim.s.built['field' + i], kind = mine ? FIELD_CROPS[i] : null;
       f.soil.visible = mine; f.wild.visible = !mine;
-      if (f.crop !== s.crop) {
+      if (f.crop !== kind) {
         if (f.plants) { this.scene.remove(f.plants); f.plants.material.dispose(); f.plants.dispose(); f.plants = null; }
-        f.crop = s.crop; f.shown = -1;
-        if (s.crop) {
-          const n = PLANTS[s.crop];
-          f.plants = new T.InstancedMesh(this.plantGeo[s.crop], this.cropMaterial(), n * n);
+        f.crop = kind; f.shown = -1;
+        if (kind) {
+          const n = PLANTS[kind];
+          f.plants = new T.InstancedMesh(this.plantGeo[kind], this.cropMaterial(), n * n);
           f.plants.castShadow = f.plants.receiveShadow = true; f.plants.frustumCulled = false;
           f.jitter = Array.from({ length: n * n }, () => [Math.random() - 0.5, Math.random() - 0.5, Math.random() * 6.3, 0.85 + Math.random() * 0.3]);
           this.scene.add(f.plants);
         }
       }
+      if (f.plants) f.plants.count = s.g < 1 ? f.jitter.length : Math.ceil((f.jitter.length * s.n) / YIELD);
       if (!f.plants || (Math.abs(s.g - f.shown) < 0.02 && !(s.g === 1 && f.shown < 1))) return;
       f.shown = s.g;
-      const n = PLANTS[s.crop], o = new T.Object3D(), gap = (FIELD - 0.7) / (n - 1);
+      const n = PLANTS[kind], o = new T.Object3D(), gap = (FIELD - 0.7) / (n - 1);
       const h = 0.12 + 0.88 * Math.min(1, s.g * 1.15), w = 0.35 + 0.65 * Math.min(1, s.g * 1.4);
       f.jitter.forEach(([jx, jz, r, k], j) => {
         o.position.set(f.pos.x - FIELD / 2 + 0.35 + (j % n) * gap + jx * gap * 0.35, 0.12, f.pos.z - FIELD / 2 + 0.35 + Math.floor(j / n) * gap + jz * gap * 0.35);
@@ -166,20 +167,19 @@
     }
     buildYard() {
       this.mesh(M.barn(), -12.5, 0, -15.5, 0.05);
-      this.silo = this.mesh(M.silo(this.sim.s.up.silo), -6.4, 0, -15.6);
+      this.silo = this.mesh(M.silo(1), -6.4, 0, -15.6);
       this.mesh(M.house(), 1.2, 0, -16, 0.02);
       this.glow = new T.MeshLambertMaterial({ color: '#8fc3d6', emissive: '#ffcf6b', emissiveIntensity: 0 });
       const win = new T.Mesh(M.houseWindows(), this.glow);
       win.position.set(1.2, 0, -16); win.rotation.y = 0.02; this.scene.add(win);
       this.mesh(M.mill(), 13, 0, -16);
       this.sails = this.mesh(M.millSails(), 13, 5.2, -14.2);
-      this.mesh(M.stall(), STALL[0], 0, STALL[1]);
       const hay = M.merge([M.part(new T.CylinderGeometry(0.75, 0.75, 1.1, 14), '#e2b74c', { r: [0, 0, Math.PI / 2], p: [0, 0.75, 0] }), M.part(new T.CylinderGeometry(0.4, 0.4, 1.12, 12), '#c99a36', { r: [0, 0, Math.PI / 2], p: [0, 0.75, 0] })]);
-      for (const [x, z, r] of [[-17.8, -13, 0.4], [-18.6, -11.4, 1], [-17, -11.2, 1.7]]) this.mesh(hay, x, 0, z, r);
-      this.truck = this.mesh(M.truck(), -2.6, 0, ROAD_Z - 0.4, 0);
+      for (const [x, z, r] of [[-17.8, -13, 0.4], [-18.6, -11.4, 1]]) this.mesh(hay, x, 0, z, r);
+      this.truck = this.mesh(M.truck(), TRUCK[0], 0, TRUCK[1], 0);
       this.truckT = -1;
       this.tractor = this.mesh(M.tractor(), 3.4, 0, -9, Math.PI / 2);
-      this.jobs = [];
+
       // Rauch aus dem Schornstein
       this.smoke = Array.from({ length: 5 }, (_, i) => {
         const m = new T.Mesh(M.ball, new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false }));
@@ -202,7 +202,6 @@
     syncPens() {
       for (const a in this.pens) {
         const p = this.pens[a], s = this.sim.s.pens[a];
-        p.food.visible = s.fed > 0;
         while (p.list.length < s.n) {
           const m = new T.Mesh(p.geo, this.mat);
           m.castShadow = true;
@@ -220,7 +219,7 @@
         m.position.set(x, y, z); m.receiveShadow = true; this.scene.add(m); return m;
       };
       blob(7.1, 0.05, '#dcc48c'); blob(6.5, 0.08, '#57b8cf'); blob(5.2, 0.1, '#3fa3c2'); blob(3.6, 0.12, '#3391b4');
-      this.mesh(M.dock(), x - 2.6, -0.05, z - 4.4, 0.15);
+      this.dock = this.mesh(M.dock(), x - 2.6, -0.05, z - 4.4, 0.15);
       const reeds = [];
       for (let i = 0; i < 26; i++) { const a = 0.2 + rnd() * 2.7 + (i % 4 ? 0 : 3); if (Math.sin(a) < -0.6 && Math.cos(a) < 0.2) continue; reeds.push([x + Math.cos(a) * 6.5, z + Math.sin(a) * 3.6, 0.8 + rnd() * 0.5]); }
       this.instances(M.merge([[0, 0], [0.16, 0.1], [-0.12, 0.13]].flatMap(([px, pz], i) => [M.part(M.tube, '#4f8f3c', { p: [px, 0.6, pz], s: [0.025, 1.2 + i * 0.1, 0.025] }), M.part(M.tube, '#7a4a2a', { p: [px, 1.15 + i * 0.05, pz], s: [0.06, 0.3, 0.06] })])), reeds);
@@ -265,17 +264,13 @@
       this.chips.instanceColor.needsUpdate = true;
     }
     react(e) {
-      const pal = { weizen: ['#f4c63d', '#dcab3a'], mais: ['#ffc21f', '#68a83c'], gerste: ['#e6c877', '#f3dd9d'], hafer: ['#f3e3b3', '#d9c489'], roggen: ['#c8904a', '#b98a4a'], ei: ['#fffaf0'], milch: ['#ffffff', '#bfe4ee'], wolle: ['#fffdf6'], trueffel: ['#5b4032', '#7a5642'] };
-      if (e.type === 'harvest') { this.burst(fieldPos(e.field), pal[e.item]); this.job(e.field); }
-      if (e.type === 'sow') { this.burst(fieldPos(e.field), ['#8f5d39', '#7a4e30'], 9); this.job(e.field); }
-      if (e.type === 'field') this.burst(fieldPos(e.field), ['#7da043', '#8f5d39'], 28);
-      if (e.type === 'collect') { this.burst({ x: PENS[e.animal][0], z: PENS[e.animal][1] + 1 }, pal[e.item], 14); this.pens[e.animal].list.forEach((x) => (x.hop = 1)); }
-      if (e.type === 'feed') this.pens[e.animal].list.forEach((x) => { x.to = [1.2 + Math.random() * 2, -1.5 + Math.random() * 0.4]; x.wait = 0; });
+      const pal = { weizen: ['#f4c63d', '#dcab3a'], mais: ['#ffc21f', '#68a83c'], gerste: ['#e6c877', '#f3dd9d'], hafer: ['#f3e3b3', '#d9c489'], roggen: ['#c8904a', '#b98a4a'] };
+      if (e.type === 'cut') this.burst(fieldPos(e.field), pal[FIELD_CROPS[e.field]]);
       if (e.type === 'fish') this.burst({ x: POND[0], z: POND[1] }, ['#d6f0ff', '#57b8cf'], 22);
+      if (e.type === 'fox' && e.st === 'caught') this.burst(e, ['#e8742a', '#fff3e0'], 20);
+      if (e.type === 'built') { const p = this.crowd.list.find((q) => q.id === e.id); if (p) this.burst(p, ['#ffc928', '#ffffff', '#d23a2e'], 34); }
       if (e.type === 'deliver' && this.truckT < 0) this.truckT = 0;
-      if (e.type === 'upgrade' && e.up === 'silo') { this.silo.geometry.dispose(); this.silo.geometry = M.silo(e.level); }
     }
-    job(i) { if (this.sim.s.up.tractor && this.jobs[this.jobs.length - 1] !== i && this.jobs.length < 10) this.jobs.push(i); }
 
     // ---- Kamera ----
     resize() {
@@ -286,36 +281,21 @@
       this.camera.updateProjectionMatrix();
       this.w = w; this.h = h;
     }
-    frameAll() {
-      // Hochformat: nah an den Feldern beginnen, Querformat: ganzer Hof
-      const tall = this.w / this.h < 0.9;
-      Object.assign(this.goal, tall ? { x: -7.6, z: 1.6, dist: 74 } : { x: 2.6, z: 3, dist: clamp(94 / Math.min(1.55, this.w / this.h) + 5, 60, 88) });
-      Object.assign(this.view, this.goal);
+    frameAll() { this.goal.dist = this.w / this.h < 0.9 ? 45 : 40; this.view.dist = this.goal.dist; }
+    // Kamera bleibt bei der Spielfigur
+    follow(x, z, now = false) {
+      Object.assign(this.goal, { x: clamp(x, -19, 19), z: clamp(z + (this.w / this.h < 0.9 ? 1.5 : 0.6), -14, 18) });
+      if (now) Object.assign(this.view, this.goal);
     }
-    panBy(dx, dy) {
-      const k = (this.goal.dist * 2 * Math.tan((this.camera.fov * Math.PI) / 360)) / this.h, c = Math.cos(this.goal.yaw), s = Math.sin(this.goal.yaw);
-      const mx = -dx * k, mz = -dy * k * 1.45;
-      this.goal.x = clamp(this.goal.x + mx * c + mz * s, -20, 22);
-      this.goal.z = clamp(this.goal.z - mx * s + mz * c, -16, 17);
-    }
-    zoomBy(f) { this.goal.dist = clamp(this.goal.dist * f, 24, 92); }
-    lookAt(x, z, dist) { Object.assign(this.goal, { x, z }, dist ? { dist: Math.min(this.goal.dist, dist) } : {}); }
-    place(name) { return name === 'pond' ? new T.Vector3(POND[0], 0, POND[1]) : name === 'stall' ? new T.Vector3(STALL[0], 0, STALL[1]) : new T.Vector3(PENS[name][0], 0, PENS[name][1]); }
+    zoomBy(f) { this.goal.dist = clamp(this.goal.dist * f, 26, 82); }
+    lookAt(x, z, dist) { Object.assign(this.goal, { x, z, dist }); }
     project(v, out) { const p = this.v || (this.v = new T.Vector3()); p.copy(v).project(this.camera); out.x = (p.x * 0.5 + 0.5) * this.w; out.y = (-p.y * 0.5 + 0.5) * this.h; return out; }
-    // Was liegt unter dem Finger?
-    pick(px, py) {
-      const ray = this.ray || (this.ray = new T.Raycaster()), hit = new T.Vector3();
+    fieldAt(x, z) { for (let i = 0; i < 9; i++) { const p = fieldPos(i); if (Math.abs(x - p.x) < 2.9 && Math.abs(z - p.z) < 2.9) return i; } return -1; }
+    // Punkt am Boden unter dem Finger
+    ground(px, py) {
+      const ray = this.ray || (this.ray = new T.Raycaster());
       ray.setFromCamera(new T.Vector2((px / this.w) * 2 - 1, -(py / this.h) * 2 + 1), this.camera);
-      const at = (y) => ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), -y), hit);
-      if (!at(0.4)) return null;
-      for (let i = 0; i < 9; i++) { const p = fieldPos(i); if (Math.abs(hit.x - p.x) < 3 && Math.abs(hit.z - p.z) < 3) return { type: 'field', i }; }
-      for (const a in PENS) if (Math.abs(hit.x - PENS[a][0]) < PEN_W / 2 + 0.3 && Math.abs(hit.z - PENS[a][1]) < PEN_D / 2 + 0.3) return { type: 'pen', a };
-      if (Math.hypot(hit.x - POND[0], (hit.z - POND[1]) * 1.7) < 7.4) return { type: 'pond' };
-      if (Math.abs(hit.x - STALL[0]) < 3 && Math.abs(hit.z - STALL[1]) < 2.8) return { type: 'market' };
-      if (Math.abs(hit.x - this.truck.position.x) < 3 && Math.abs(hit.z - ROAD_Z) < 2) return { type: 'orders' };
-      at(2);
-      if (hit.z < -11.5 && hit.x > -17 && hit.x < 4.5) return { type: 'build' };
-      return null;
+      return ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), 0), new T.Vector3());
     }
 
     // ---- Bild für Bild ----
@@ -323,7 +303,7 @@
       const s = this.sim.s, t = (this.time += dt);
       if (!calm) this.uTime.value = t;
       for (let i = 0; i < 9; i++) this.syncField(i);
-      this.syncPens();
+      this.syncPens(); this.dock.visible = !!s.built.dock;
       const v = this.view, g = this.goal, k = calm ? 1 : 1 - Math.exp(-dt * 9);
       for (const n of ['x', 'z', 'dist', 'yaw']) v[n] += (g[n] - v[n]) * k;
       const pitch = 0.72, flat = Math.cos(pitch) * v.dist;
@@ -332,7 +312,7 @@
       this.camera.updateMatrixWorld();
       this.light(s.clock);
       this.sails.rotation.z -= dt * (calm ? 0 : 0.5 + this.wet * 0.9);
-      this.moveAnimals(dt); this.moveMachines(dt); this.moveWater(dt);
+      this.moveAnimals(dt); this.moveTruck(dt); this.crowd.update(dt); this.moveWater(dt);
 
       const o = this.o || (this.o = new T.Object3D());
       let any = false;
@@ -393,27 +373,11 @@
         }
       }
     }
-    moveMachines(dt) {
-      const m = this.tractor;
-      m.visible = this.sim.s.up.tractor > 0;
-      const home = [3.4, -9], i = this.jobs[0], to = i === undefined ? home : [fieldPos(i).x, fieldPos(i).z];
-      const dx = to[0] - m.position.x, dz = to[1] - m.position.z, d = Math.hypot(dx, dz);
-      if (d < 0.4) this.jobs.shift();
-      else {
-        let turn = Math.atan2(-dz, dx) - m.rotation.y;
-        turn = Math.atan2(Math.sin(turn), Math.cos(turn));
-        m.rotation.y += turn * Math.min(1, dt * 7);
-        const v = Math.min(d, dt * (6 + this.jobs.length * 2));
-        m.position.x += (dx / d) * v; m.position.z += (dz / d) * v;
-        m.position.y = 0.12 + Math.abs(Math.sin(this.time * 18)) * 0.04;
-      }
-      // Lieferwagen fährt nach rechts weg und kommt von links wieder
-      if (this.truckT >= 0) {
-        this.truckT += dt;
-        const q = this.truckT, x0 = -2.6;
-        this.truck.position.x = q < 3 ? x0 + q * q * 7 : x0 - Math.pow(Math.max(0, 6 - q), 2) * 7;
-        if (q >= 6) { this.truckT = -1; this.truck.position.x = x0; }
-      }
+    moveTruck(dt) { // Lieferwagen fährt nach rechts weg und kommt von links wieder
+      if (this.truckT < 0) return;
+      const q = (this.truckT += dt), x0 = TRUCK[0];
+      this.truck.position.x = q < 3 ? x0 + q * q * 7 : x0 - Math.pow(Math.max(0, 6 - q), 2) * 7;
+      if (q >= 6) { this.truckT = -1; this.truck.position.x = x0; }
     }
     moveWater(dt) {
       const [x, z] = POND, t = calm ? 0 : this.time;
@@ -434,5 +398,5 @@
     }
   }
   window.World = World;
-  World.fieldPos = fieldPos;
+  World.APPLES = APPLES;
 })();

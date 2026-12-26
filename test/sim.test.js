@@ -1,128 +1,144 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { Sim, CROPS, ANIMALS, ITEMS, UPGRADES } = require('../js/sim.js');
+const { Sim, CROPS, ANIMALS, KINDS, MAP, UPGRADES, BUILDS, SHELF } = require('../js/sim.js');
 
 // fester Zufall, damit die Tests immer gleich laufen
 function rng(seed = 1) { return () => ((seed = (seed * 16807) % 2147483647) / 2147483647); }
-const game = (patch = {}) => { const g = new Sim(null, rng()); Object.assign(g.s, patch); g.s.rainIn = 1e9; return g; };
-const run = (g, sec) => { for (let i = 0; i < sec; i++) g.step(1); };
+const game = (seed) => { const g = new Sim(null, rng(seed)); g.s.rainIn = 1e9; return g; };
+const run = (g, sec, at) => { for (let i = 0; i < sec * 10; i++) { g.step(0.1); if (at) g.act(at[0], at[1], 0.1); } };
+const all = (g) => { for (const b in BUILDS) g.finish(b); };
 
-test('Mais säen, wachsen lassen, ernten', () => {
+test('ins Weizenfeld laufen erntet in den Korb, bis er voll ist', () => {
   const g = game();
-  assert.ok(g.sow(0, 'mais'));
-  assert.equal(g.harvest(0), false, 'unreif');
-  run(g, CROPS.mais.time + 1);
-  assert.ok(g.harvest(0));
-  assert.equal(g.have('mais'), 5);
-  assert.equal(g.s.fields[0].crop, null);
+  run(g, 2, MAP.fieldPos(0));
+  assert.equal(g.s.carry.filter((i) => i === 'weizen').length, 8);
+  run(g, 14, MAP.fieldPos(0));
+  assert.equal(g.s.carry.length, g.cap);
 });
 
-test('gesperrtes Getreide und leere Kasse werden abgelehnt', () => {
+test('Ware in den Laden, Kunde kauft, Kasse, Geld einsammeln', () => {
   const g = game();
-  assert.equal(g.sow(0, 'roggen'), false);
-  g.s.money = 0;
-  assert.equal(g.sow(0, 'weizen'), false);
+  g.s.carry = Array(8).fill('weizen');
+  run(g, 2, [MAP.STANDS.weizen[0], 9]);
+  assert.equal(g.s.carry.length, 0);
+  run(g, 40);
+  assert.ok(!g.s.stats.served, 'ohne Kassierer wartet die Schlange');
+  assert.ok(g.line().length > 0);
+  run(g, 10, [MAP.DESK[0], 10.8]);
+  assert.ok(g.s.stats.served >= 1);
+  const m = g.s.money, c = g.s.cash;
+  assert.ok(c > 0);
+  g.act(...MAP.CASH, 0.1);
+  assert.ok(g.s.money >= m + c && g.s.cash === 0);
+});
+
+test('Bauplatz: Geld fließt beim Draufstehen, auch in Raten', () => {
+  const g = game();
+  g.s.money = 10;
+  run(g, 1, MAP.fieldPos(1));
   assert.equal(g.s.money, 0);
-  assert.equal(g.sow(3, 'weizen'), false, 'Feld gehört noch nicht dazu');
+  assert.equal(g.s.paid.field1, 10);
+  g.s.money = 100;
+  run(g, 2, MAP.fieldPos(1));
+  assert.ok(g.s.built.field1);
+  assert.ok(g.s.money >= 85);
 });
 
-test('volles Silo lässt die Ernte auf dem Feld', () => {
-  const g = game();
-  g.sow(0, 'weizen'); run(g, 20);
-  g.s.store = { mais: 58 };
-  assert.equal(g.harvest(0), false);
-  assert.equal(g.s.fields[0].crop, 'weizen');
-});
-
-test('jedes Tier frisst sein Getreide und liefert sein Produkt', () => {
+test('jede Tierart frisst ihr Getreide und liefert ihr Produkt', () => {
   for (const a in ANIMALS) {
-    const g = game({ level: 9, money: 1e5 });
-    g.buyAnimal(a); g.buyAnimal(a);
-    assert.equal(g.feed(a), false, 'ohne Futter');
-    g.s.store = { [ANIMALS[a].feed]: 10 };
-    assert.ok(g.feed(a));
-    assert.equal(g.have(ANIMALS[a].feed), 10 - 2 * ANIMALS[a].eats);
-    run(g, ANIMALS[a].time + 1);
-    assert.ok(g.collect(a));
-    assert.equal(g.have(ANIMALS[a].gives), 2);
+    const g = game(); g.finish('pen_' + a); g.s.foxIn = 1e9;
+    g.s.carry = Array(4).fill(ANIMALS[a].feed);
+    run(g, 60, MAP.gate(a));
+    assert.equal(g.s.pens[a].food, 0);
+    assert.equal(g.s.carry.filter((i) => i === ANIMALS[a].gives).length, 4);
   }
 });
 
-test('Fische: Wels nur mit der besten Angel', () => {
+test('Fische: Wels nur mit der besten Angel, voller Korb lehnt ab', () => {
   const seen = (rod) => { const g = game(); g.s.up.rod = rod; const s = new Set(); for (let i = 0; i < 3000; i++) s.add(g.rollFish().id); return s; };
   assert.ok(!seen(0).has('wels'));
   assert.equal(seen(3).size, 6);
-  const g = game();
+  const g = game(); g.finish('dock');
   assert.ok(g.landFish({ id: 'karpfen', kg: 5 }));
-  assert.deepEqual(g.s.album.karpfen, { n: 1, max: 5 });
+  run(g, 1, [MAP.STANDS.fisch[0], 15]);
+  assert.equal(g.stock('fisch'), 1);
+  g.s.carry = Array(10).fill('mais');
+  assert.equal(g.landFish({ id: 'karpfen', kg: 5 }), false);
 });
 
-test('Verkauf bringt Geld und drückt den Preis', () => {
-  const g = game({ quest: 99 });
-  g.s.store = { milch: 30 };
-  const p = g.price('milch'), m = g.s.money;
-  assert.ok(g.sell('milch', 30));
-  assert.equal(g.s.money, m + 30 * p);
-  assert.ok(g.price('milch') < p);
-  assert.equal(g.sell('milch', 1), false);
+test('Lieferwagen nimmt nur, was bestellt ist', () => {
+  const g = game();
+  g.s.order = { want: [['mais', 2, 0]], pay: 50 };
+  g.s.carry = ['mais', 'mais', 'mais', 'weizen'];
+  run(g, 1, MAP.LOAD);
+  assert.deepEqual(g.s.carry, ['mais', 'weizen']);
+  assert.equal(g.s.stats.orders, 1);
 });
 
-test('Auftrag liefern', () => {
-  const g = game({ quest: 99 });
-  const o = g.s.orders[0];
-  assert.equal(g.deliver(o.id), false);
-  for (const [id, n] of o.want) g.s.store[id] = (g.s.store[id] || 0) + n;
-  const m = g.s.money;
-  assert.ok(g.deliver(o.id));
-  assert.ok(g.s.money >= m + o.pay);
-  assert.equal(g.s.orders.length, 3);
+test('der Fuchs stiehlt und lässt sich fangen', () => {
+  const g = game(); g.finish('pen_huhn'); g.s.stands.weizen = { weizen: 10 }; g.s.foxIn = 0;
+  g.player = [20, -10]; g.step(0.1);
+  assert.ok(g.fox);
+  for (let i = 0; i < 300 && !g.fox.loot.length; i++) g.step(0.1);
+  assert.ok(g.fox.loot.length);
+  g.player = [g.fox.x, g.fox.z]; g.step(0.1);
+  assert.equal(g.fox, null);
+  assert.equal(g.s.stats.fox, 1);
 });
 
-test('Automatik erntet, sät nach und versorgt Tiere, auch beim Nachholen', () => {
-  const g = game({ level: 9, money: 5000 });
-  g.s.up = { silo: 4, rod: 0, water: 0, tractor: 3, helper: 1 };
-  g.buyAnimal('huhn');
-  g.sow(0, 'weizen');
-  const r = g.catchUp(600);
-  assert.equal(r.seconds, 600);
-  assert.ok(g.have('weizen') > 50);
-  assert.ok(g.have('ei') >= 7);
-  assert.ok(g.s.fields[0].crop === 'weizen');
+test('mit vollem Personal läuft der Hof allein, auch beim Nachholen', () => {
+  const g = game(); all(g);
+  Object.assign(g.s.up, { tractor: 2, helper: 2, clerk: 1 });
+  const sold = new Set(), take = g.unshelve.bind(g);
+  g.unshelve = (k) => { const i = take(k); sold.add(i); return i; };
+  const r = g.catchUp(3600);
+  assert.ok(r.served > 300, 'bedient: ' + r.served);
+  for (const k of KINDS) if (k !== 'fisch') assert.ok(sold.has(k), k);
+  for (const k of KINDS) assert.ok(g.stock(k) <= SHELF);
+  // auch in kleinen Zeitschritten
+  const h = game(); all(h); Object.assign(h.s.up, { tractor: 1, helper: 1, clerk: 1 });
+  run(h, 600);
+  assert.ok(h.s.stats.served > 60 && h.stock('ei') + h.stock('milch') + h.s.cash > 500);
 });
 
-test('Spielstand übersteht Speichern, kaputte Daten werden repariert', () => {
-  const g = game(); g.sow(1, 'mais'); run(g, 5);
-  const copy = new Sim(JSON.parse(JSON.stringify(g.s)), rng());
-  assert.deepEqual(copy.s, g.s);
-  const now = Date.now();
-  assert.equal(new Sim({ ...copy.s, saved: now }, rng()).s.saved, now, 'Zeitstempel bleibt genau');
-  const bad = new Sim({ v: 1, money: 'x', owned: 99, fields: [{ crop: 'gibtsnicht' }], orders: [{ want: [['nix', 1]] }], pens: null }, rng());
-  assert.equal(bad.s.money, 60);
-  assert.equal(bad.s.owned, 9);
-  assert.equal(bad.s.orders.length, 3);
+test('Spielstand übersteht Speichern, alte und kaputte Stände werden übernommen', () => {
+  const g = game(); g.finish('field1'); run(g, 5, MAP.fieldPos(0)); g.s.saved = Date.now();
+  assert.deepEqual(new Sim(JSON.parse(JSON.stringify(g.s)), rng()).s, g.s);
+  const old = new Sim({ v: 1, money: 500, owned: 5, pens: { huhn: { n: 3 } }, store: { mais: 10 }, up: { silo: 2, tractor: 1 }, stats: { fish: 4 }, album: { hecht: { n: 1, max: 9 } } }, rng()).s;
+  assert.ok(old.built.field4 && old.built.pen_huhn && old.built.dock && !old.built.field5);
+  assert.equal(old.pens.huhn.n, 3); assert.ok(old.money >= 560); assert.equal(old.album.hecht.max, 9);
+  const bad = new Sim({ v: 2, money: 'x', fields: [{ g: 9 }], carry: ['nix'], stands: { mais: { wels: 3, mais: 99 } }, order: { want: [] }, pens: null }, rng()).s;
+  assert.equal(bad.money, 0); assert.deepEqual(bad.carry, []); assert.deepEqual(bad.stands.mais, { mais: 16 }); assert.equal(bad.order, null);
 });
 
 test('ein einfacher Spieler kommt voran', () => {
-  const g = new Sim(null, rng(7));
-  const at = {};
-  for (let t = 0; t < 3600; t++) {
-    g.step(1);
-    if (t % 3) continue;
-    const s = g.s;
-    g.harvestAll();
-    for (const a in ANIMALS) { g.collect(a); if (g.penState(a) === 'hungry' && g.canFeed(a)) g.feed(a); }
-    for (const o of [...s.orders]) if (g.canDeliver(o)) g.deliver(o.id);
-    const keep = {}; for (const a in ANIMALS) keep[ANIMALS[a].feed] = ANIMALS[a].eats * s.pens[a].n;
-    for (const id of Object.keys(s.store)) if (g.have(id) > (keep[id] || 0) + 10) g.sell(id, g.have(id) - (keep[id] || 0));
-    // baut abwechselnd an, was freigeschaltet ist
-    const crops = Object.keys(CROPS).filter((c) => CROPS[c].level <= s.level);
-    for (let i = 0; i < s.owned; i++) if (!s.fields[i].crop) g.sow(i, crops[(i + (t / 3)) % crops.length | 0]);
-    if (s.money > g.nextField() + 60 && s.owned < 9) g.buyField();
-    for (const a in ANIMALS) if (ANIMALS[a].level <= s.level && s.pens[a].n < 6 && s.money > g.animalCost(a) + 80) g.buyAnimal(a);
-    for (const u in UPGRADES) if (UPGRADES[u].level <= s.level && s.money > UPGRADES[u].costs[s.up[u]] + 100) g.upgrade(u);
-    at[s.level] ??= t;
-    assert.ok(s.money >= 0 && g.used <= g.cap);
+  const g = new Sim(null, rng(7)), at = {};
+  let p = [-8, 9], job = 0;
+  const near = (q, r = 0.3) => Math.hypot(p[0] - q[0], p[1] - q[1]) < r;
+  const plan = () => {
+    const s = g.s, left = (k) => s.carry.includes(k);
+    const pad = g.pads().sort((a, b) => a.left - b.left)[0];
+    if (s.cash > 30) return MAP.CASH;
+    if (pad && s.money >= pad.left) return [pad.x, pad.z];
+    if (g.line().length > 2 && !s.up.clerk) return [MAP.DESK[0], 10.8];
+    for (const a in ANIMALS) if (s.pens[a].n && ((left(ANIMALS[a].feed) && s.pens[a].food < 4) || (s.pens[a].out > 4 && g.free > 4))) return MAP.gate(a);
+    const k = s.carry.find((c) => g.stock(c) < SHELF);
+    if (k && g.free < 4) return [MAP.STANDS[k][0], 12];
+    let best = null, v = 0;
+    s.fields.forEach((f, i) => { const c = require('../js/sim.js').FIELD_CROPS[i], n = CROPS[c].base * (SHELF - g.stock(c)); if (f.g >= 1 && s.built['field' + i] && n > v && g.free) { v = n; best = MAP.fieldPos(i); } });
+    return best || (k ? [MAP.STANDS[k][0], 12] : s.carry.length ? MAP.SILO_SPOT : [MAP.DESK[0], 10.8]);
+  };
+  let goal = plan();
+  for (let t = 0; t < 3600; t += 0.1) {
+    g.step(0.1);
+    const d = Math.hypot(goal[0] - p[0], goal[1] - p[1]), l = Math.min(d, g.speed * 0.08);
+    if (d > 0.1) p = [p[0] + ((goal[0] - p[0]) / d) * l, p[1] + ((goal[1] - p[1]) / d) * l];
+    g.act(p[0], p[1], 0.1, d < 0.2);
+    if (near(goal) && (job += 0.1) > 1) { job = 0; goal = plan(); }
+    for (const b in { ...g.s.built }) at[b] ??= Math.round(t);
+    for (const u in g.s.up) if (g.s.up[u]) at[u + g.s.up[u]] ??= Math.round(t);
+    assert.ok(g.s.money >= 0 && g.s.carry.length <= g.cap);
   }
-  console.log('Stufe erreicht nach Sekunden:', JSON.stringify(at), 'verdient', Math.round(g.s.stats.earned));
-  assert.ok(g.s.level >= 7);
+  console.log(JSON.stringify(at), 'verdient', Math.round(g.s.stats.earned), 'Kunden', g.s.stats.served, 'Ziel', g.s.quest);
+  assert.ok(at.pen_huhn < 420 && at.pen_kuh < 1500 && at.pen_schaf);
 });
