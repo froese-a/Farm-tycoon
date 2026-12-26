@@ -12,8 +12,7 @@ Du läufst mit deiner Bauernfigur über den Hof. Alles geschieht dort, wo du ste
 - **Tiere:** Hühnern, Kühen, Schafen und Schweinen Getreide bringen und Eier, Milch, Wolle oder Trüffel mitnehmen
 - **Angeln:** am Steg auf den Biss warten, anschlagen, den Fisch halten. Die seltenen Arten brauchen eine bessere Angel
 - **Hofladen:** Auslagen füllen, Kunden an der Kasse bedienen, Geld einsammeln, den Lieferwagen beladen
-- **Ausbauen:** auf gestrichelten Plätzen stehen bleiben, um Felder, Ställe, Ausrüstung und Personal zu kaufen
-- **Fuchs verjagen:** Er stiehlt Ware aus dem Laden
+- **Ausbauen:** auf gestrichelten Plätzen kurz stehen bleiben (Drüberlaufen kostet nichts), um Felder, Ställe, Ausrüstung und Personal zu kaufen
 
 Der Spielstand liegt im Browser (`localStorage`). Mit Personal läuft der Hof bis zu 8 Stunden weiter, wenn das Spiel zu ist.
 
@@ -28,7 +27,7 @@ Handy: mit dem Daumen ziehen, um zu laufen, oder auf eine Stelle tippen. Zwei Fi
 | `js/sim.js` | Spielregeln, Lageplan, Preise, Zeiten, Ziele (hier lässt sich die Balance ändern) |
 | `js/models.js`, `js/world.js` | 3D-Modelle, Hof, Kamera, Licht, Wetter |
 | `js/player.js` | Spielfigur, Laufen, Hindernisse |
-| `js/crowd.js` | Ware, Kunden, Personal, Fuchs, Bauplätze |
+| `js/crowd.js` | Ware, Kunden, Personal, Bauplätze |
 | `js/ui.js`, `js/fishing.js` | Anzeigen, Fenster, Eingaben, Angeln |
 | `js/icons.js`, `js/sound.js` | Symbole und Klänge |
 | `js/main.js` | Start, Speichern, Zeitschleife |

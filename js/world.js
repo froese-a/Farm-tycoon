@@ -267,7 +267,6 @@
       const pal = { weizen: ['#f4c63d', '#dcab3a'], mais: ['#ffc21f', '#68a83c'], gerste: ['#e6c877', '#f3dd9d'], hafer: ['#f3e3b3', '#d9c489'], roggen: ['#c8904a', '#b98a4a'] };
       if (e.type === 'cut') this.burst(fieldPos(e.field), pal[FIELD_CROPS[e.field]]);
       if (e.type === 'fish') this.burst({ x: POND[0], z: POND[1] }, ['#d6f0ff', '#57b8cf'], 22);
-      if (e.type === 'fox' && e.st === 'caught') this.burst(e, ['#e8742a', '#fff3e0'], 20);
       if (e.type === 'built') { const p = this.crowd.list.find((q) => q.id === e.id); if (p) this.burst(p, ['#ffc928', '#ffffff', '#d23a2e'], 34); }
       if (e.type === 'deliver' && this.truckT < 0) this.truckT = 0;
     }

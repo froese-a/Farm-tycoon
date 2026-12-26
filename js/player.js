@@ -12,6 +12,7 @@
     WALLS.push([x, z - d, w, t], [x - w, z, t, d], [x + w, z, t, d], [x - w * 0.7, z + d, w * 0.3, t], [x + w * 0.7, z + d, w * 0.3, t], [x - 1.9, z - 2.3, 1.35, 0.7], [x + 2.1, z - 2.6, 0.9, 0.3]);
   }
   const DOCK = MAP.DOCK, DOCK_END = [DOCK[0] + 0.45, DOCK[1] + 3.05];
+  const STOP = 0.6; // so viele Sekunden muss man stehen, bevor Geld ausgegeben wird
   const onDock = (x, z, edge = 0) => { const lz = z - DOCK[1], lx = x - DOCK[0] - lz * 0.15; return Math.abs(lx) < 0.75 - edge && lz > -0.3 && lz < 3.5 - edge; };
 
   class Player {
@@ -76,8 +77,8 @@
       const real = dt > 0 ? Math.hypot(this.x - x0, this.z - z0) / dt : 0;
       if (this.to) this.to.stuck = real < 0.8 ? this.to.stuck + dt : 0;
       this.speed += (real - this.speed) * Math.min(1, dt * 12);
-      this.still = push ? 0 : this.still + dt;
-      if (!this.fishing) { this.sim.act(this.x, this.z, dt, this.still > 0.15); w.follow(this.x, this.z); }
+      this.still = push || this.speed > 0.4 ? 0 : this.still + dt;
+      if (!this.fishing) { this.sim.act(this.x, this.z, dt, this.still > STOP); w.follow(this.x, this.z); }
       this.pose(dt, goal);
     }
     pose(dt, goal) {
