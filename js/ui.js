@@ -25,6 +25,7 @@
       if (a === 'open') this.tab === arg ? this.close() : this.open(arg);
       if (a === 'close') this.close();
       if (a === 'fishEnd') this.fishing.close();
+      if (a === 'konto') window.GamesKonto.oeffne();
       if (a === 'sound') { g.s.sound = Sound.on = !g.s.sound; Sound.play('collect'); }
       if (a === 'reset') { if (this.sureReset) return this.onReset(); this.sureReset = true; }
       this.refresh(true);
@@ -163,6 +164,8 @@
       if ($('storeNo').textContent !== n) $('storeNo').textContent = n;
       $('storage').classList.toggle('full', g.free < 1);
       $('quest').hidden = !q;
+      $('konto').hidden = !window.GamesKonto;
+      $('konto').classList.toggle('drin', !!(window.GamesKonto && window.GamesKonto.angemeldet()));
       if (this.down && !now) return; // nichts unter dem Finger austauschen
       if (q) put($('quest'), `${iconSpan('ziel')}<span>${q.text}${q.goal > 1 ? ` (${fmt(q.have)}/${fmt(q.goal)})` : ''}<b>+${fmt(q.money)}</b></span>`);
       if (this.tab) this.keepFocus($('sheetBody'), this[this.tab]());
@@ -204,7 +207,14 @@
         <h3>So geht es</h3><p>Zieh mit dem Daumen, um zu laufen, oder tippe auf eine Stelle. Am Computer gehen auch WASD und die Pfeiltasten.</p>
         <p>Lauf durch reife Felder, um zu ernten. Trag das Getreide zu seiner Auslage im Hofladen oder zu den Tieren. Steh an der Kasse, um Kunden zu bedienen, und hol dir das Geld daneben ab. Auf gestrichelten Plätzen bleibst du kurz stehen, um zu kaufen. Beim Drüberlaufen wird kein Geld ausgegeben.</p>
         <p>Übrige Ware nimmt der Landhandel am Silo zum halben Preis. Mit Personal läuft der Hof bis zu 8 Stunden weiter, wenn das Spiel zu ist.</p>
-        <h3>Einstellungen</h3><div class="row"><button class="btn light" data-act="sound">Ton ist ${s.sound ? 'an' : 'aus'}</button><button class="btn ${this.sureReset ? 'warn' : 'light'}" data-act="reset">${this.sureReset ? 'Wirklich alles löschen?' : 'Neu anfangen'}</button></div>`;
+        ${this.konto()}<h3>Einstellungen</h3><div class="row"><button class="btn light" data-act="sound">Ton ist ${s.sound ? 'an' : 'aus'}</button><button class="btn ${this.sureReset ? 'warn' : 'light'}" data-act="reset">${this.sureReset ? 'Wirklich alles löschen?' : 'Neu anfangen'}</button></div>`;
+    }
+    konto() {
+      const k = window.GamesKonto;
+      if (!k) return '';
+      const el = document.createElement('span');
+      el.textContent = k.angemeldet();
+      return `<h3>Games-Konto</h3><p>${el.textContent ? `Angemeldet als ${el.innerHTML}. Dein Hof liegt in deinem Konto.` : 'Melde dich an, dann liegt dein Hof in deinem Konto und du kannst auf jedem Gerät weiterspielen.'}</p><div class="row"><button class="btn light" data-act="konto">${el.textContent ? 'Konto öffnen' : 'Anmelden'}</button></div>`;
     }
     zurueck() {
       const r = this.away;

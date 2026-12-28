@@ -14,7 +14,7 @@ Du läufst mit deiner Bauernfigur über den Hof. Alles geschieht dort, wo du ste
 - **Hofladen:** Auslagen füllen, Kunden an der Kasse bedienen, Geld einsammeln, den Lieferwagen beladen
 - **Ausbauen:** auf gestrichelten Plätzen kurz stehen bleiben (Drüberlaufen kostet nichts), um Felder, Ställe, Ausrüstung und Personal zu kaufen
 
-Der Spielstand liegt im Browser (`localStorage`). Mit Personal läuft der Hof bis zu 8 Stunden weiter, wenn das Spiel zu ist.
+Der Spielstand liegt im Browser (`localStorage`). Wer sich mit dem [Games-Konto](https://github.com/froese-a/games#games-konto) anmeldet (Figur-Symbol oben rechts), hat ihn zusätzlich im Konto und auf jedem Gerät. Mit Personal läuft der Hof bis zu 8 Stunden weiter, wenn das Spiel zu ist.
 
 ## Bedienung
 
