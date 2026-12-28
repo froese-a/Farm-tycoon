@@ -54,7 +54,9 @@ i { font-style: normal; }
 .bar { display: block; height: 8px; border-radius: 8px; background: #cdd8bb; overflow: hidden; }
 .bar > span { display: block; height: 100%; width: 0; background: var(--leaf); border-radius: 8px; transition: width .3s; }
 .chip .bar { width: 62px; margin-top: 4px; }
-#book { padding: 0 9px; }
+#book, #konto { padding: 0 9px; }
+#konto svg { width: 28px; height: 28px; fill: var(--soft); }
+#konto.drin svg { fill: var(--leaf); }
 #storage.full { background: var(--red); color: #fff; }
 #quest { position: fixed; left: var(--left); top: calc(var(--top) + 66px); max-width: min(330px, calc(100vw - 24px)); min-height: 44px; padding: 7px 13px 7px 8px; border-radius: 13px; background: var(--leaf); color: #fff; box-shadow: 0 3px 0 var(--leaf-dark); display: flex; align-items: center; gap: 9px; text-align: left; font-size: 15px; line-height: 1.2; }
 #quest > [data-icon] { width: 26px; height: 26px; flex: none; }

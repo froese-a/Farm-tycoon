@@ -6,10 +6,11 @@
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
   const saved = load();
   const sim = new Farm.Sim(saved);
+  const konto = window.GamesKonto; // fehlt ohne Internet, dann bleibt alles im Browser
   const save = () => {
-    if (wiped) return;
+    if (wiped || (konto && konto.ruht)) return;
     sim.s.saved = Date.now();
-    try { localStorage.setItem(KEY, JSON.stringify(sim.s)); blocked = false; } catch { blocked = true; }
+    try { localStorage.setItem(KEY, JSON.stringify(sim.s)); blocked = false; if (konto) konto.gespeichert(); } catch { blocked = true; }
   };
   let world;
   try { world = new World(document.getElementById('view'), sim); } catch (err) {
@@ -38,6 +39,13 @@
   if (blocked) ui.news('Dieser Browser speichert hier nichts. Dein Hof geht beim Schließen verloren.', false, 7000);
 
   if (!sim.s.stats.got_weizen) ui.news(matchMedia('(pointer: coarse)').matches ? 'Zieh mit dem Daumen, um zu laufen. Folge dem gelben Pfeil.' : 'Lauf mit WASD, den Pfeiltasten oder gezogener Maus. Folge dem gelben Pfeil.', false, 8000);
+
+  if (konto) konto.spiel({
+    id: 'farm-tycoon', schluessel: KEY, leerlauf: 60000,
+    beschreibe: (s) => `${Math.floor(s.money).toLocaleString('de-DE')} Münzen`,
+    lohnt: (s) => s.stats.earned > 0 || s.quest > 0,
+    beiAenderung: () => ui.refresh(true),
+  });
 
   let last = Date.now(), tick = 0, saveT = 0;
   function frame() {
