@@ -55,7 +55,9 @@
   const BASE = FIELD_CROPS.length;
   const LAND = { z: 33, depth: 7.4, row: 6, lane: -10.9, at: [-10, 20], bonus: 0.25 };
   const LAND_CROPS = [['mais', 'sonnenblume'], ['apfel', 'kuerbis'], ['traube', 'roggen'], ['honig', 'sonnenblume'], ['mais', 'kuerbis'], ['traube', 'apfel'], ['roggen', 'honig']];
-  const landCost = (n) => Math.round((25000 * Math.pow(1 + 0.35 * n, 1.2)) / 1000) * 1000; // n = schon gekaufte Streifen
+  const PRICE = 1.3; // hebt alle Kaufpreise gemeinsam an
+  const pricey = (n) => { const v = n * PRICE, r = v < 100 ? 5 : v < 1000 ? 10 : v < 10000 ? 100 : 500; return Math.round(v / r) * r; };
+  const landCost = (n) => Math.round((PRICE * 25000 * Math.pow(1 + 0.35 * n, 1.2)) / 1000) * 1000; // n = schon gekaufte Streifen
   const landEnd = (n) => LAND.z + LAND.depth * n;
   const cropOf = (i) => { if (i < BASE) return FIELD_CROPS[i]; const n = Math.floor((i - BASE) / LAND.row); return LAND_CROPS[n % LAND_CROPS.length][(i - BASE) % 2]; };
   const fieldPos = (i) => i >= BASE ? [-21.7 + ((i - BASE) % LAND.row) * 7.2, LAND.z + 3.2 + LAND.depth * Math.floor((i - BASE) / LAND.row)] : i > 8 ? FAR_FIELDS[i - 9] : [-14.5 + (i % 3) * 6.3, 4.8 - Math.floor(i / 3) * 6.3];
@@ -96,6 +98,10 @@
     area_east: { cost: 6000, need: 'field10' }, pen_ziege: { cost: 4500, need: 'area_east' }, field13: { cost: 6000, need: 'area_east' }, field14: { cost: 8000, need: 'field13' },
     area_south: { cost: 16000, need: 'field13' }, field15: { cost: 10000, need: 'area_south' }, field16: { cost: 14000, need: 'field15' }, field17: { cost: 18000, need: 'field16' }, field18: { cost: 24000, need: 'field17' },
   };
+
+  for (const b in BUILDS) BUILDS[b].cost = pricey(BUILDS[b].cost);
+  for (const u in UPGRADES) UPGRADES[u].costs = UPGRADES[u].costs.map(pricey);
+  for (const a in ANIMALS) ANIMALS[a].more = pricey(ANIMALS[a].more);
 
   const QUESTS = [
     { text: 'Lauf ins Weizenfeld und ernte', goal: 5, stat: 'got_weizen', money: 5, at: 'field' },

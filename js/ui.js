@@ -195,7 +195,7 @@
     }
     close() {
       if (!this.tab) return;
-      this.tab = null;
+      this.tab = null; this.sureReset = false;
       $('sheet').hidden = true;
       if (document.activeElement) document.activeElement.blur();
     }
@@ -209,7 +209,12 @@
         <h3>So geht es</h3><p>Zieh mit dem Daumen, um zu laufen, oder tippe auf eine Stelle. Am Computer gehen auch WASD und die Pfeiltasten.</p>
         <p>Lauf durch reife Felder, um zu ernten. Trag das Getreide zu seiner Auslage im Hofladen oder zu den Tieren. Steh an der Kasse, um Kunden zu bedienen, und hol dir das Geld daneben ab. Auf gestrichelten Plätzen bleibst du kurz stehen, um zu kaufen. Beim Drüberlaufen wird kein Geld ausgegeben.</p>
         <p>Übrige Ware nimmt der Landhandel am Silo zum halben Preis. Mit Personal läuft der Hof bis zu 8 Stunden weiter, wenn das Spiel zu ist.</p>
-        ${this.konto()}<h3>Einstellungen</h3><div class="row"><button class="btn light" data-act="sound">Ton ist ${s.sound ? 'an' : 'aus'}</button><button class="btn ${this.sureReset ? 'warn' : 'light'}" data-act="reset">${this.sureReset ? 'Wirklich alles löschen?' : 'Neu anfangen'}</button></div>`;
+        ${this.konto()}${this.resetBox()}<h3>Einstellungen</h3><div class="row"><button class="btn light" data-act="sound">Ton ist ${s.sound ? 'an' : 'aus'}</button></div>`;
+    }
+    resetBox() {
+      const s = this.sim.s, inKonto = window.GamesKonto && window.GamesKonto.angemeldet();
+      if (!this.sureReset) return `<h3>Hof zurücksetzen</h3><p>Fang wieder ganz von vorn an.${inKonto ? ' Dein Konto und deine anderen Spiele bleiben.' : ''}</p><div class="row"><button class="btn light" data-act="reset">Auf null zurücksetzen</button></div>`;
+      return `<h3>Wirklich auf null zurücksetzen?</h3><p>Deine ${fmt(s.money)} Münzen, alle Felder, Tiere und Ausrüstung sind dann weg${inKonto ? ', auch in deinem Konto und auf deinen anderen Geräten' : ''}. Das lässt sich nicht rückgängig machen.</p><div class="row"><button class="btn light" data-act="keep">Abbrechen</button><button class="btn warn" data-act="reset">Ja, alles löschen</button></div>`;
     }
     konto() {
       const k = window.GamesKonto;

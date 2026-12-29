@@ -22,8 +22,12 @@
   world.crowd.player = player;
   const fishing = new Fishing(sim, world, player);
   const ui = new UI(sim, world, player, fishing, () => {
+    if (konto && konto.ruht) return;
+    // Den leeren Hof wie jeden Spielstand speichern: So ersetzt er beim Neuladen auch den im Konto
+    const fresh = new Farm.Sim().s;
+    fresh.sound = sim.s.sound; fresh.saved = Date.now();
+    try { localStorage.setItem(KEY, JSON.stringify(fresh)); if (konto) konto.gespeichert(); } catch { /* war nie gespeichert */ }
     wiped = true;
-    try { localStorage.removeItem(KEY); } catch { /* war nie gespeichert */ }
     location.reload();
   });
   Sound.on = sim.s.sound;
