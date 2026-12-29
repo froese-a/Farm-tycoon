@@ -41,7 +41,7 @@ test('Bauplatz: Geld fließt beim Draufstehen, auch in Raten', () => {
   g.s.money = 100;
   run(g, 2, MAP.fieldPos(1));
   assert.ok(g.s.built.field1);
-  assert.ok(g.s.money >= 85);
+  assert.ok(g.s.money >= 110 - BUILDS.field1.cost);
 });
 
 test('neues Land: erst gesperrt, nach dem Kauf begehbar und bebaubar', () => {
@@ -117,7 +117,7 @@ test('Drüberlaufen kostet nichts, und nach einem Kauf muss man erst weitergehen
   const at = UPGRADES.basket.at; g.finish('field1');
   const m = g.s.money;
   for (let i = 0; i < 60; i++) g.act(...at, 0.1, true);
-  assert.equal(g.s.up.basket, 1); assert.equal(g.s.money, m - 60);
+  assert.equal(g.s.up.basket, 1); assert.equal(g.s.money, m - UPGRADES.basket.costs[0]);
   g.act(...at, 0.1, false);
   for (let i = 0; i < 30; i++) g.act(...at, 0.1, true);
   assert.equal(g.s.up.basket, 2);
