@@ -44,6 +44,21 @@ test('Bauplatz: Geld fließt beim Draufstehen, auch in Raten', () => {
   assert.ok(g.s.money >= 85);
 });
 
+test('neues Land: erst gesperrt, nach dem Kauf begehbar und bebaubar', () => {
+  const g = game();
+  for (const [a, x, z] of [['west', -36.5, 3], ['east', 30, 6], ['south', 0, 27]]) {
+    assert.equal(g.owns(x, z), false);
+    g.finish(BUILDS['area_' + a].need);
+    const pad = g.pads().find((p) => p.id === 'area_' + a);
+    assert.ok(pad && g.owns(pad.x, pad.z), 'Kaufplatz ist erreichbar');
+    g.act(0, 0, 0.1, false); g.s.money = pad.cost; run(g, 2, [pad.x, pad.z]);
+    assert.ok(g.owns(x, z));
+  }
+  for (const b in BUILDS) if (!g.s.built[b]) g.finish(b);
+  for (const p of g.pads()) assert.ok(g.owns(p.x, p.z), p.id);
+  assert.equal(g.kinds().length, KINDS.length);
+});
+
 test('jede Tierart frisst ihr Getreide und liefert ihr Produkt', () => {
   for (const a in ANIMALS) {
     const g = game(); g.finish('pen_' + a);
@@ -90,7 +105,7 @@ test('Drüberlaufen kostet nichts, und nach einem Kauf muss man erst weitergehen
 
 test('mit vollem Personal läuft der Hof allein, auch beim Nachholen', () => {
   const g = game(); all(g);
-  Object.assign(g.s.up, { tractor: 2, helper: 2, clerk: 1 });
+  Object.assign(g.s.up, { tractor: 2, tractor2: 2, helper: 2, clerk: 1 });
   const sold = new Set(), take = g.unshelve.bind(g);
   g.unshelve = (k) => { const i = take(k); sold.add(i); return i; };
   const r = g.catchUp(3600);
@@ -98,7 +113,7 @@ test('mit vollem Personal läuft der Hof allein, auch beim Nachholen', () => {
   for (const k of KINDS) if (k !== 'fisch') assert.ok(sold.has(k), k);
   for (const k of KINDS) assert.ok(g.stock(k) <= SHELF);
   // auch in kleinen Zeitschritten
-  const h = game(); all(h); Object.assign(h.s.up, { tractor: 1, helper: 1, clerk: 1 });
+  const h = game(); all(h); Object.assign(h.s.up, { tractor: 1, tractor2: 1, helper: 1, clerk: 1 });
   run(h, 600);
   assert.ok(h.s.stats.served > 60 && h.stock('ei') + h.stock('milch') + h.s.cash > 500);
 });

@@ -19,12 +19,14 @@
       }
       // Ladenboden, Auslagen, Kasse
       world.mesh(M.shopFloor(), -9.2, 0, 12.6, 0, false);
+      this.annex = world.mesh(M.shopFloor(8.4), -23.1, 0, 12.6, 0, false); // Anbau für Ware vom neuen Land
       world.mesh(M.desk(), MAP.DESK[0], 0, MAP.DESK[1]);
       this.stands = {};
       for (const k of KINDS) this.stands[k] = world.mesh(M.stand(k), MAP.STANDS[k][0], 0, MAP.STANDS[k][1]);
       this.clerk = this.person({ shirt: '#3d7f2d', pants: '#4a4a58', hair: '#e2b74c', apron: true });
       this.helper = this.person({ shirt: '#f59a1b', pants: '#2a63a8', hat: '#e2b74c' });
       this.driver = this.person({ shirt: '#ffffff', pants: '#2a63a8', hat: '#3d7f2d' });
+      this.driver2 = this.person({ shirt: '#ffc928', pants: '#4a4a58', hat: '#2a63a8' });
       // Bauplätze: Rahmen und Füllung
       this.padGeo = { frame: M.padFrame(), fill: new T.PlaneGeometry(1.7, 1.7).rotateX(-Math.PI / 2) };
       this.white = new T.MeshBasicMaterial({ color: '#ffffff' });
@@ -82,6 +84,7 @@
     update(dt) {
       const s = this.sim.s, g = this.sim, t = this.world.time;
       for (const id in this.pool) this.pool[id].count = 0;
+      this.annex.visible = !!s.built.area_west;
       // Auslagen
       for (const k of KINDS) {
         const open = (this.stands[k].visible = g.open(k)), [x, z] = MAP.STANDS[k];
@@ -120,9 +123,11 @@
       if (s.up.clerk) { this.walkPose(this.clerk, MAP.DESK[0], 0.08, MAP.DESK[1] - 0.95, -Math.PI / 2, 0, dt, false); if (g.serveT > 0) this.clerk.arms.forEach((a, i) => (a.rotation.z = 1 + Math.sin(t * 16 + i * 2) * 0.4)); }
       const h = g.workers.helper; this.helper.group.visible = s.up.helper > 0;
       if (s.up.helper) { const p = this.helper; if (p.x === undefined) Object.assign(p, { x: h.x, z: h.z, face: 0 }); this.glide(p, h, h.moving ? Math.atan2(-h.dz, h.dx) : p.face, dt, h.carry.length > 0); this.stack(h.carry, p.x, 0.05, p.z, p.face); }
-      const w = g.workers.tractor, m = this.world.tractor; m.visible = this.driver.group.visible = s.up.tractor > 0;
-      if (m.visible) {
-        const p = this.driver; if (p.x === undefined) Object.assign(p, { x: w.x, z: w.z, face: Math.PI / 2 });
+      for (const [u, m, p] of [['tractor', this.world.tractor, this.driver], ['tractor2', this.world.tractor2, this.driver2]]) {
+        const w = g.workers[u];
+        m.visible = p.group.visible = s.up[u] > 0;
+        if (!m.visible) continue;
+        if (p.x === undefined) Object.assign(p, { x: w.x, z: w.z, face: Math.PI / 2 });
         this.glide(p, w, w.moving ? Math.atan2(-w.dz, w.dx) : p.face, dt, true, 6);
         const c = Math.cos(p.face), q = -Math.sin(p.face);
         m.position.set(p.x, 0.08 + (w.moving ? Math.abs(Math.sin(t * 18)) * 0.05 : 0), p.z); m.rotation.y = p.face;

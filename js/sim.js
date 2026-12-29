@@ -9,6 +9,11 @@
     gerste: { name: 'Gerste', time: 24, base: 10 },
     hafer: { name: 'Hafer', time: 34, base: 16 },
     roggen: { name: 'Roggen', time: 50, base: 28 },
+    apfel: { name: 'Äpfel', place: 'Apfelbäume', time: 45, base: 38 },
+    kuerbis: { name: 'Kürbisse', place: 'Kürbisfeld', time: 60, base: 58 },
+    honig: { name: 'Honig', place: 'Bienenwiese', time: 70, base: 80 },
+    sonnenblume: { name: 'Sonnenblumen', place: 'Sonnenblumenfeld', time: 80, base: 105 },
+    traube: { name: 'Trauben', place: 'Weinberg', time: 95, base: 140 },
   };
   // time = Sekunden, die ein Tier für ein Produkt braucht; ein Getreide wird zu einem Produkt
   const ANIMALS = {
@@ -16,8 +21,9 @@
     kuh: { name: 'Kuh', plural: 'Kühe', feed: 'mais', gives: 'milch', time: 17, more: 200 },
     schaf: { name: 'Schaf', plural: 'Schafe', feed: 'hafer', gives: 'wolle', time: 24, more: 450 },
     schwein: { name: 'Schwein', plural: 'Schweine', feed: 'gerste', gives: 'trueffel', time: 22, more: 700 },
+    ziege: { name: 'Ziege', plural: 'Ziegen', feed: 'apfel', gives: 'kaese', time: 26, more: 2200 },
   };
-  const PRODUCTS = { ei: { name: 'Eier', base: 10 }, milch: { name: 'Milch', base: 26 }, wolle: { name: 'Wolle', base: 58 }, trueffel: { name: 'Trüffel', base: 66 } };
+  const PRODUCTS = { ei: { name: 'Eier', base: 10 }, milch: { name: 'Milch', base: 26 }, wolle: { name: 'Wolle', base: 58 }, trueffel: { name: 'Trüffel', base: 66 }, kaese: { name: 'Ziegenkäse', base: 125 } };
   // chance = Häufigkeit, rod = nötige Angel, speed = Schwierigkeit
   const FISH = {
     rotauge: { name: 'Rotauge', base: 14, chance: 46, rod: 0, speed: 0.55, kg: [0.2, 0.9] },
@@ -28,21 +34,32 @@
     wels: { name: 'Wels', base: 320, chance: 5, rod: 3, speed: 1.6, kg: [8, 60] },
   };
   const ITEMS = { ...CROPS, ...PRODUCTS, ...FISH };
-  const KINDS = [...Object.keys(CROPS), ...Object.keys(PRODUCTS), 'fisch']; // je eine Auslage im Hofladen
+  // Je eine Auslage im Hofladen: zuerst die hintere, dann die vordere Reihe, von rechts nach links
+  const ROWS = [['roggen', 'hafer', 'gerste', 'mais', 'weizen', 'apfel', 'kuerbis', 'sonnenblume'], ['fisch', 'trueffel', 'wolle', 'milch', 'ei', 'kaese', 'honig', 'traube']];
+  const KINDS = ['weizen', 'mais', 'gerste', 'hafer', 'roggen', 'ei', 'milch', 'wolle', 'trueffel', 'fisch', 'apfel', 'kuerbis', 'kaese', 'honig', 'sonnenblume', 'traube'];
   const kindOf = (item) => (FISH[item] ? 'fisch' : item);
   const kindName = (k) => (k === 'fisch' ? 'Fisch' : ITEMS[k].name);
 
   // ---- Lageplan (x nach rechts, z nach vorn) ----
-  const FIELD_CROPS = ['weizen', 'mais', 'gerste', 'weizen', 'hafer', 'mais', 'roggen', 'gerste', 'roggen'];
-  const fieldPos = (i) => [-14.5 + (i % 3) * 6.3, 4.8 - Math.floor(i / 3) * 6.3];
-  const PENS = { huhn: [9, 1.8], kuh: [18, 1.8], schaf: [9, -6.6], schwein: [18, -6.6] };
+  const FIELD_CROPS = ['weizen', 'mais', 'gerste', 'weizen', 'hafer', 'mais', 'roggen', 'gerste', 'roggen',
+    'apfel', 'kuerbis', 'apfel', 'kuerbis', 'honig', 'honig', 'sonnenblume', 'traube', 'sonnenblume', 'traube'];
+  const FAR_FIELDS = [[-29.5, 3], [-36.5, 3], [-36.5, -4.2], [-29.5, -4.2], [38.5, 2], [38.5, -5.2], [-14.5, 27.4], [-7.3, 27.4], [-0.1, 27.4], [7.1, 27.4]];
+  // Land zum Dazukaufen: box = [x von, x bis, z von, z bis]
+  const HOME = [-23, 24.5, -18.5, 21];
+  const AREAS = {
+    west: { name: 'Obstwiese kaufen', box: [-42, -22.9, -18.5, 21], at: [-21, 1.9], fields: [9, 10, 11, 12] },
+    east: { name: 'Ostweide kaufen', box: [24.4, 44, -18.5, 21], at: [23, 7.2], fields: [13, 14] },
+    south: { name: 'Südland kaufen', box: [-30, 24.5, 20.9, 33], at: [-10, 20], fields: [15, 16, 17, 18] },
+  };
+  const fieldPos = (i) => i > 8 ? FAR_FIELDS[i - 9] : [-14.5 + (i % 3) * 6.3, 4.8 - Math.floor(i / 3) * 6.3];
+  const PENS = { huhn: [9, 1.8], kuh: [18, 1.8], schaf: [9, -6.6], schwein: [18, -6.6], ziege: [30, 1.8] };
   const PEN_W = 7.6, PEN_D = 7;
   const gate = (a) => [PENS[a][0], PENS[a][1] + PEN_D / 2 + 0.7];
   const STANDS = {};
-  KINDS.forEach((k, i) => (STANDS[k] = [-16.8 + (i % 5) * 2.9, i < 5 ? 10.4 : 13.6]));
+  ROWS.forEach((row, r) => row.forEach((k, i) => (STANDS[k] = [-5.2 - i * 2.9, r ? 13.6 : 10.4])));
   const DESK = [-1.2, 12.1], CASH = [1, 11.3], TRUCK = [2.6, 18.2], LOAD = [2.4, 16], POND = [11.5, 13.2], DOCK = [8.9, 8.8], SILO = [-6.4, -15.6], SILO_SPOT = [-6.4, -12.9], DOOR = [-32, 17.2];
   const QUEUE = [[-1.2, 13.4], [-1.2, 14.6], [-1.2, 15.8], [-2.4, 15.8], [-3.6, 15.8], [-4.8, 15.8], [-6, 15.8]];
-  const MAP = { fieldPos, PENS, PEN_W, PEN_D, gate, STANDS, DESK, CASH, TRUCK, LOAD, POND, DOCK, SILO, SILO_SPOT, QUEUE };
+  const MAP = { fieldPos, PENS, PEN_W, PEN_D, gate, STANDS, DESK, CASH, TRUCK, LOAD, POND, DOCK, SILO, SILO_SPOT, QUEUE, HOME, AREAS };
 
   const YIELD = 8, SHELF = 16, TROUGH = 10, PEN_OUT = 12, PEN_MAX = 6;
   const UPGRADES = {
@@ -50,6 +67,7 @@
     shoes: { name: 'Schnelle Stiefel', costs: [120, 700], values: [5.8, 6.9, 8], need: 'pen_huhn', at: [-11.8, -10.9] },
     water: { name: 'Bewässerung', costs: [500, 2600], values: [1, 1.35, 1.8], need: 'field3', at: [-2.6, -10.9] },
     tractor: { name: 'Traktor mit Fahrer', costs: [900, 4000], values: [0, 10, 22], need: 'pen_kuh', at: [1.6, -10.9] },
+    tractor2: { name: 'Zweiter Traktor', costs: [4000, 20000], values: [0, 12, 26], need: 'field10', at: [-25.6, 1.9] },
     rod: { name: 'Bessere Angel', costs: [150, 700, 2500], values: [0, 1, 2, 3], need: 'dock', at: [6.2, 8] },
     clerk: { name: 'Kassierer', costs: [250], values: [0, 1], need: 'pen_huhn', at: [3.4, 11.6] },
     helper: { name: 'Stallhilfe', costs: [1400, 5000], values: [0, 8, 18], need: 'field4', at: [3.4, -4.4] },
@@ -60,6 +78,9 @@
     field2: { cost: 160, need: 'pen_huhn' }, field3: { cost: 220, need: 'pen_huhn' }, pen_kuh: { cost: 380, need: 'field2' },
     field4: { cost: 650, need: 'pen_kuh' }, field5: { cost: 600, need: 'pen_kuh' }, pen_schaf: { cost: 1100, need: 'field4' },
     pen_schwein: { cost: 1900, need: 'pen_schaf' }, field6: { cost: 1500, need: 'pen_schaf' }, field7: { cost: 1700, need: 'field6' }, field8: { cost: 3200, need: 'field6' },
+    area_west: { cost: 1500, need: 'pen_kuh' }, field9: { cost: 900, need: 'area_west' }, field10: { cost: 1800, need: 'field9' }, field11: { cost: 2400, need: 'field10' }, field12: { cost: 3200, need: 'field10' },
+    area_east: { cost: 6000, need: 'field10' }, pen_ziege: { cost: 4500, need: 'area_east' }, field13: { cost: 6000, need: 'area_east' }, field14: { cost: 8000, need: 'field13' },
+    area_south: { cost: 16000, need: 'field13' }, field15: { cost: 10000, need: 'area_south' }, field16: { cost: 14000, need: 'field15' }, field17: { cost: 18000, need: 'field16' }, field18: { cost: 24000, need: 'field17' },
   };
 
   const QUESTS = [
@@ -82,8 +103,13 @@
     { text: 'Kaufe den Schafstall', goal: 1, stat: 'b_pen_schaf', money: 400 },
     { text: 'Kaufe den Schweinestall', goal: 1, stat: 'b_pen_schwein', money: 600 },
     { text: 'Fange einen Wels', goal: 1, stat: 'got_wels', money: 1500, at: 'dock' },
-    { text: 'Baue alle 9 Felder an', goal: 8, stat: 'fieldsBought', money: 2000 },
+    { text: 'Kaufe 8 Felder dazu', goal: 8, stat: 'fieldsBought', money: 2000 },
     { text: 'Verdiene insgesamt 50.000', goal: 50000, stat: 'earned', money: 5000, at: 'cash' },
+    { text: 'Kaufe die Obstwiese im Westen', goal: 1, stat: 'b_area_west', money: 500 },
+    { text: 'Kaufe die Ostweide', goal: 1, stat: 'b_area_east', money: 2000 },
+    { text: 'Hole Ziegen auf die Ostweide', goal: 1, stat: 'b_pen_ziege', money: 2000 },
+    { text: 'Kaufe das Südland hinter der Straße', goal: 1, stat: 'b_area_south', money: 5000 },
+    { text: 'Verdiene insgesamt 500.000', goal: 500000, stat: 'earned', money: 50000, at: 'cash' },
   ];
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -94,7 +120,7 @@
       v: 2, money: 0, clock: 60, fields: [], built: { field0: 1 }, paid: {}, pens: {}, stands: {}, carry: [], cash: 0,
       up: {}, order: null, orderT: 20, quest: 0, stats: {}, album: {}, rain: 0, rainIn: 150, sound: true, saved: 0,
     };
-    for (let i = 0; i < 9; i++) s.fields.push({ g: i ? 0 : 1, n: i ? 0 : YIELD });
+    for (let i = 0; i < FIELD_CROPS.length; i++) s.fields.push({ g: i ? 0 : 1, n: i ? 0 : YIELD });
     for (const a in ANIMALS) s.pens[a] = { n: 0, food: 0, out: 0, p: 0 };
     for (const k of KINDS) s.stands[k] = {};
     for (const u in UPGRADES) s.up[u] = 0;
@@ -151,6 +177,7 @@
       this.player = null; // [x, z], solange jemand spielt
       this.workers = {
         tractor: { x: -1, z: -8, carry: [], path: [], st: 'idle', speed: 5.5 },
+        tractor2: { x: -26, z: 7.4, carry: [], path: [], st: 'idle', speed: 6 },
         helper: { x: 3.4, z: 5, carry: [], path: [], st: 'idle', speed: 4.6 },
       };
     }
@@ -171,6 +198,11 @@
       if (CROPS[k]) return FIELD_CROPS.some((c, i) => c === k && b['field' + i]);
       return Object.keys(ANIMALS).some((a) => ANIMALS[a].gives === k && b['pen_' + a]);
     }
+    // Gehört der Ort (x, z) schon zum Hof?
+    owns(x, z) {
+      const has = ([a, b, c, d]) => x >= a && x <= b && z >= c && z <= d;
+      return has(HOME) || Object.keys(AREAS).some((a) => this.s.built['area_' + a] && has(AREAS[a].box));
+    }
     kinds() { return KINDS.filter((k) => this.open(k)); }
     questInfo() { const q = QUESTS[this.s.quest]; return q ? { ...q, have: Math.min(q.goal, Math.floor(this.s.stats[q.stat] || 0)) } : null; }
     // Alle Stellen, an denen man gerade etwas kaufen kann
@@ -178,7 +210,8 @@
       const s = this.s, out = [], add = (id, name, icon, cost, [x, z]) => out.push({ id, name, icon, cost, x, z, left: Math.max(0, cost - (s.paid[id] || 0)) });
       for (const b in BUILDS) {
         if (s.built[b] || !s.built[BUILDS[b].need]) continue;
-        if (b.startsWith('field')) { const i = +b[5]; add(b, `${CROPS[FIELD_CROPS[i]].name}feld`, FIELD_CROPS[i], BUILDS[b].cost, fieldPos(i)); }
+        if (b.startsWith('field')) { const i = +b.slice(5), c = CROPS[FIELD_CROPS[i]]; add(b, c.place || `${c.name}feld`, FIELD_CROPS[i], BUILDS[b].cost, fieldPos(i)); }
+        else if (b.startsWith('area')) { const a = b.slice(5); add(b, AREAS[a].name, 'land', BUILDS[b].cost, AREAS[a].at); }
         else if (b === 'dock') add(b, BUILDS[b].name, 'rod', BUILDS[b].cost, [DOCK[0] - 0.2, DOCK[1] - 1.2]);
         else { const a = b.slice(4); add(b, `2 ${ANIMALS[a].plural}`, a, BUILDS[b].cost, gate(a)); }
       }
@@ -202,7 +235,7 @@
       else {
         s.built[id] = 1;
         if (id.startsWith('pen_')) s.pens[id.slice(4)].n = 2;
-        if (id.startsWith('field')) { s.fields[+id[5]].g = 0.5; this.count('fieldsBought'); }
+        if (id.startsWith('field')) { s.fields[+id.slice(5)].g = 0.5; this.count('fieldsBought'); }
         this.count('b_' + id);
       }
       this.emit('built', { id });
@@ -243,7 +276,7 @@
       if (this.tick > 0) return;
       this.tick = 0.075;
       this.full = false;
-      for (let i = 0; i < 9; i++) {
+      for (let i = 0; i < FIELD_CROPS.length; i++) {
         const p = fieldPos(i), f = s.fields[i];
         if (Math.abs(x - p[0]) > 2.9 || Math.abs(z - p[1]) > 2.9 || !s.built['field' + i] || f.g < 1) continue;
         if (this.free > 0) return this.give(this.pickField(i), [x, 0.8, z]);
@@ -334,8 +367,8 @@
     shop(dt) {
       const s = this.s;
       if ((this.nextCustomer -= dt) <= 0) {
-        this.nextCustomer = Math.max(1.7, 6 - 0.45 * this.kinds().length) * (0.7 + this.rng() * 0.6);
-        if (this.customers.length < 16 && this.line().length < QUEUE.length) this.spawn();
+        this.nextCustomer = Math.max(1.3, 6 - 0.45 * Math.min(9.5, this.kinds().length) - 0.07 * Math.max(0, this.kinds().length - 9.5)) * (0.7 + this.rng() * 0.6);
+        if (this.customers.length < 20 && this.line().length < QUEUE.length) this.spawn();
       }
       this.line().forEach((c, i) => { if (!c.lane && (!c.path.length || c.q !== i)) { const p = QUEUE[Math.min(i, QUEUE.length - 1)]; if (Math.hypot(c.x - p[0], c.z - p[1]) > 0.05) c.path = [...(c.path.length > 1 ? c.path.slice(0, -1) : c.path.length && c.q === undefined ? c.path : []), p]; c.q = i; } });
       for (const c of this.customers) {
@@ -363,17 +396,28 @@
     // ---- Personal ----
     toStand(w, k) {
       const [sx, sz] = STANDS[k];
-      if (w === this.workers.tractor) return [[sx, 8.4]];
       const out = [];
       if (w.x > 3) out.push([3.4, w.z]);
       out.push([w.z > 9.5 ? w.x : 3.4, 8.9]);
       if (sz < 12) out.push([sx, 8.9]); else out.push([sx + 1.45, 8.9], [sx + 1.45, 12], [sx, 12]);
       return out;
     }
-    drive(w, dt) { // Traktor: reife Felder abernten und in den Laden bringen
-      const s = this.s, cap = UPGRADES.tractor.values[s.up.tractor];
+    // Traktor fährt um Teich, Gehege und Laden herum
+    haul(w, to) {
+      const far = ([x, z]) => (z > 22 ? 'south' : x > 24.5 ? 'east' : 'home'), a = far([w.x, w.z]), b = far(to), out = [];
+      if (a !== b) {
+        if (a === 'south') out.push([w.x, 23.4], [-28.6, 23.4], [-28.6, 8.4]);
+        if (a === 'east') out.push([w.x, 7.4], [4, 7.4]);
+        if (b === 'east') out.push([4, 7.4], [to[0], 7.4]);
+        if (b === 'south') out.push([-28.6, 8.4], [-28.6, 23.4], [to[0], 23.4]);
+      }
+      return [...out, to];
+    }
+    // Traktor u: reife Felder von first bis vor last abernten und in den Laden bringen
+    drive(u, dt, first, last) {
+      const s = this.s, w = this.workers[u], cap = UPGRADES[u].values[s.up[u]];
       if (!cap) return;
-      w.speed = s.up.tractor > 1 ? 7.5 : 5.5;
+      w.speed = s.up[u] > 1 ? 7.5 : 5.5;
       if (!this.go(w, dt)) return;
       if ((w.t = (w.t || 0) - dt) > 0) return;
       w.t = 0.08;
@@ -388,12 +432,14 @@
         return;
       }
       let best = -1, score = 0;
-      if (w.carry.length < cap) for (let i = 0; i < 9; i++) {
+      if (w.carry.length < cap) for (let i = first; i < last; i++) {
         const f = s.fields[i], k = FIELD_CROPS[i], r = Math.min(room(k), f.n);
-        if (s.built['field' + i] && f.g >= 1 && r >= Math.min(4, f.n) && r * CROPS[k].base > score) { best = i; score = r * CROPS[k].base; }
+        // lohnt sich mehr, je leerer die Auslage und je kürzer der Weg ist
+        const p = fieldPos(i), v = (r * CROPS[k].base * Math.pow(room(k) / SHELF, 3)) / (15 + dist([w.x, w.z], p) + dist(p, STANDS[k]));
+        if (s.built['field' + i] && f.g >= 1 && r >= Math.min(4, f.n) && v > score) { best = i; score = v; }
       }
-      if (best >= 0) { w.st = 'field'; w.i = best; w.path = [fieldPos(best)]; }
-      else if (w.carry.length) { w.st = 'stand'; w.k = w.carry[w.carry.length - 1]; w.path = this.toStand(w, w.k); }
+      if (best >= 0) { w.st = 'field'; w.i = best; w.path = this.haul(w, fieldPos(best)); }
+      else if (w.carry.length) { w.st = 'stand'; w.k = w.carry[w.carry.length - 1]; w.path = this.haul(w, [STANDS[w.k][0], 8.4]); }
     }
     tend(w, dt) { // Stallhilfe: Futter aus dem Laden holen, füttern, Produkte zurückbringen
       const s = this.s, cap = UPGRADES.helper.values[s.up.helper];
@@ -467,7 +513,7 @@
         while (p.p >= 1) { p.p -= 1; if (p.food && p.out < PEN_OUT) { p.food--; p.out++; } else p.p = 0; }
       }
       if (!s.order && s.built.pen_huhn && (s.orderT -= dt) <= 0) { s.order = this.makeOrder(); this.emit('order'); }
-      this.shop(dt); this.drive(this.workers.tractor, dt); this.tend(this.workers.helper, dt);
+      this.shop(dt); this.drive('tractor', dt, 0, 9); this.drive('tractor2', dt, 9, FIELD_CROPS.length); this.tend(this.workers.helper, dt);
     }
     // Zeit nachholen, während das Spiel zu war (höchstens 8 Stunden). Die Einnahmen warten an der Kasse.
     catchUp(seconds) {

@@ -202,6 +202,7 @@
       const g = this.sim, s = g.s, q = g.questInfo(), n = (k) => fmt(s.stats[k] || 0);
       return `<h3>${q ? `Ziel ${s.quest + 1} von ${QUESTS.length}` : 'Alle Ziele geschafft'}</h3><p>${q ? `${q.text} (${fmt(q.have)}/${fmt(q.goal)}). Belohnung: ${fmt(q.money)} Münzen` : 'Dein Hof ist der schönste weit und breit.'}</p>
         <h3>Im Hofladen</h3><div class="want">${g.kinds().map((k) => `<span>${icon(k === 'fisch' ? 'karpfen' : k)}${g.stock(k)}/${SHELF} ${kindName(k)}</span>`).join('')}</div>
+        <h3>Dein Land</h3><p>${Object.entries({ west: 'Obstwiese im Westen', east: 'Ostweide', south: 'Südland hinter der Straße' }).map(([a, t]) => `${t}: ${s.built['area_' + a] ? 'gehört dir' : `${fmt(Farm.BUILDS['area_' + a].cost)} Münzen`}`).join('<br>')}</p>
         <h3>Fischalbum</h3><div class="album">${Object.keys(FISH).map((f) => { const a = s.album[f]; return `<div class="${a ? '' : 'unseen'}">${icon(f)}${a ? FISH[f].name : 'Unbekannt'}<small>${a ? `${fmt(a.n)}-mal, bis ${a.max.toLocaleString('de-DE')} kg` : FISH[f].rod ? `ab Angel ${FISH[f].rod + 1}` : 'noch nicht gefangen'}</small></div>`; }).join('')}</div>
         <h3>Dein Hof in Zahlen</h3><p>Münzen verdient: ${n('earned')}<br>Kunden bedient: ${n('served')}<br>Lieferungen: ${n('orders')}<br>Fische gefangen: ${n('fish')}</p>
         <h3>So geht es</h3><p>Zieh mit dem Daumen, um zu laufen, oder tippe auf eine Stelle. Am Computer gehen auch WASD und die Pfeiltasten.</p>
