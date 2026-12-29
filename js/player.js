@@ -70,6 +70,7 @@
       }
       const x0 = this.x, z0 = this.z;
       if (push) {
+        w.peek = 0;
         this.move(dx, dz, push * this.sim.speed * dt);
         const turn = Math.atan2(-dz, dx) - this.face;
         this.face += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 13);
@@ -107,7 +108,7 @@
       const g = this.sim, q = g.questInfo(), s = g.s;
       if (!q) return null;
       const spot = (id) => { const p = g.pads().find((x) => x.id === id); return p && [p.x, p.z]; };
-      const wantPad = q.stat.startsWith('b_') ? q.stat.slice(2) : q.stat.startsWith('u_') ? 'up_' + q.stat.slice(2) : null;
+      const wantPad = q.stat === 'land' ? 'land' : q.stat.startsWith('b_') ? q.stat.slice(2) : q.stat.startsWith('u_') ? 'up_' + q.stat.slice(2) : null;
       if (wantPad) {
         const p = g.pads().find((x) => x.id === wantPad);
         if (p && s.money >= p.left) return [p.x, p.z];

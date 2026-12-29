@@ -101,7 +101,7 @@
       const { id, kg } = this.prey, record = kg > ((this.sim.s.album[id] || {}).max || 0);
       this.stage = 'done'; this.t = 0.4; this.held = false;
       this.sim.landFish(this.prey);
-      $('caught').innerHTML = `${iconSpan(id)}<div><b>${ITEMS[id].name}</b>${kg.toLocaleString('de-DE')} kg${record ? ', dein neuer Rekord' : ''}<br>Preis im Laden: ${ITEMS[id].base}</div>`;
+      $('caught').innerHTML = `${iconSpan(id)}<div><b>${ITEMS[id].name}</b>${kg.toLocaleString('de-DE')} kg${record ? ', dein neuer Rekord' : ''}<br>Preis im Laden: ${this.sim.price(id)}</div>`;
       this.show('Gefangen!', 'Nochmal');
     }
   }

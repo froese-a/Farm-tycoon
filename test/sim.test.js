@@ -59,6 +59,26 @@ test('neues Land: erst gesperrt, nach dem Kauf begehbar und bebaubar', () => {
   assert.equal(g.kinds().length, KINDS.length);
 });
 
+test('Neuland lässt sich ohne Ende kaufen, bringt Felder und höhere Preise', () => {
+  const g = game();
+  assert.ok(!g.pads().some((p) => p.id === 'land'));
+  for (const b in BUILDS) if (!g.s.built[b]) g.finish(b);
+  let last = 0;
+  for (let n = 1; n <= 60; n++) {
+    const pad = g.pads().find((p) => p.id === 'land'), z = MAP.landEnd(n) - 1;
+    assert.ok(pad.cost > last && !g.owns(0, z)); last = pad.cost;
+    g.act(0, 0, 0.1, false); g.s.money = pad.cost; run(g, 2, [pad.x, pad.z]);
+    assert.equal(g.s.land, n); assert.ok(g.owns(0, z) && !g.owns(0, z + 2));
+  }
+  assert.equal(g.price('weizen'), 48);
+  g.s.fields.forEach((f, i) => assert.equal(MAP.fieldAt(...MAP.fieldPos(i)), i));
+  const i = g.s.fields.length - 1; g.s.fields[i] = { g: 1, n: 8 }; g.s.carry = [];
+  run(g, 1, MAP.fieldPos(i)); assert.equal(g.s.carry.length, 8);
+  const again = new Sim(JSON.parse(JSON.stringify(g.s)));
+  assert.equal(again.s.land, 60); assert.equal(again.s.fields.length, g.s.fields.length); assert.equal(again.s.quest, g.s.quest);
+  assert.ok(again.questInfo().text);
+});
+
 test('jede Tierart frisst ihr Getreide und liefert ihr Produkt', () => {
   for (const a in ANIMALS) {
     const g = game(); g.finish('pen_' + a);

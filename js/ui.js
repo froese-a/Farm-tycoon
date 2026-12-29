@@ -150,6 +150,7 @@
       if (e.type === 'cash') { Sound.play('sell'); this.float(me.x, 2.6, me.z, `+${coin(e.sum)}`); }
       if (e.type === 'sale') { Sound.play('coin'); this.float(MAP.CASH[0], 1.8, MAP.CASH[1], `+${coin(e.sum)}`); }
       if (e.type === 'built') Sound.play('upgrade');
+      if (e.type === 'built' && e.id === 'land') this.news(`<b>Neuland ${this.sim.s.land} gehört dir</b>Kunden zahlen jetzt ${Math.round(this.sim.bonus * 100 - 100)} % mehr`, true, 4200);
       if (e.type === 'fish') Sound.play('fish');
       if (e.type === 'fail') { Sound.play('fail'); this.news(e.text); }
       if (e.type === 'deliver') { Sound.play('deliver'); this.news(`<b>Lieferung unterwegs</b>${fmt(e.sum)} Münzen verdient`, true); }
@@ -167,7 +168,7 @@
       $('konto').hidden = !window.GamesKonto;
       $('konto').classList.toggle('drin', !!(window.GamesKonto && window.GamesKonto.angemeldet()));
       if (this.down && !now) return; // nichts unter dem Finger austauschen
-      if (q) put($('quest'), `${iconSpan('ziel')}<span>${q.text}${q.goal > 1 ? ` (${fmt(q.have)}/${fmt(q.goal)})` : ''}<b>+${fmt(q.money)}</b></span>`);
+      if (q) put($('quest'), `${iconSpan('ziel')}<span>${q.text}${q.goal > 1 && !q.plain ? ` (${fmt(q.have)}/${fmt(q.goal)})` : ''}<b>+${fmt(q.money)}</b></span>`);
       if (this.tab) this.keepFocus($('sheetBody'), this[this.tab]());
     }
     keepFocus(el, html) {
@@ -200,9 +201,9 @@
     }
     buch() {
       const g = this.sim, s = g.s, q = g.questInfo(), n = (k) => fmt(s.stats[k] || 0);
-      return `<h3>${q ? `Ziel ${s.quest + 1} von ${QUESTS.length}` : 'Alle Ziele geschafft'}</h3><p>${q ? `${q.text} (${fmt(q.have)}/${fmt(q.goal)}). Belohnung: ${fmt(q.money)} Münzen` : 'Dein Hof ist der schönste weit und breit.'}</p>
+      return `<h3>${s.quest < QUESTS.length ? `Ziel ${s.quest + 1} von ${QUESTS.length}` : `Ziel ${s.quest + 1}`}</h3><p>${q.text}${q.plain ? '' : ` (${fmt(q.have)}/${fmt(q.goal)})`}. Belohnung: ${fmt(q.money)} Münzen</p>
         <h3>Im Hofladen</h3><div class="want">${g.kinds().map((k) => `<span>${icon(k === 'fisch' ? 'karpfen' : k)}${g.stock(k)}/${SHELF} ${kindName(k)}</span>`).join('')}</div>
-        <h3>Dein Land</h3><p>${Object.entries({ west: 'Obstwiese im Westen', east: 'Ostweide', south: 'Südland hinter der Straße' }).map(([a, t]) => `${t}: ${s.built['area_' + a] ? 'gehört dir' : `${fmt(Farm.BUILDS['area_' + a].cost)} Münzen`}`).join('<br>')}</p>
+        <h3>Dein Land</h3><p>${Object.entries({ west: 'Obstwiese im Westen', east: 'Ostweide', south: 'Südland hinter der Straße' }).map(([a, t]) => `${t}: ${s.built['area_' + a] ? 'gehört dir' : `${fmt(Farm.BUILDS['area_' + a].cost)} Münzen`}`).join('<br>')}${s.built.area_south ? `<br>Neuland: ${fmt(s.land)} gekauft, Kunden zahlen ${fmt(g.bonus * 100 - 100)} % mehr` : ''}</p><p>Nach dem Südland kannst du ohne Ende Neuland kaufen. Jedes bringt ${MAP.LAND.row} Felder und ${MAP.LAND.bonus * 100} % höhere Preise.</p>
         <h3>Fischalbum</h3><div class="album">${Object.keys(FISH).map((f) => { const a = s.album[f]; return `<div class="${a ? '' : 'unseen'}">${icon(f)}${a ? FISH[f].name : 'Unbekannt'}<small>${a ? `${fmt(a.n)}-mal, bis ${a.max.toLocaleString('de-DE')} kg` : FISH[f].rod ? `ab Angel ${FISH[f].rod + 1}` : 'noch nicht gefangen'}</small></div>`; }).join('')}</div>
         <h3>Dein Hof in Zahlen</h3><p>Münzen verdient: ${n('earned')}<br>Kunden bedient: ${n('served')}<br>Lieferungen: ${n('orders')}<br>Fische gefangen: ${n('fish')}</p>
         <h3>So geht es</h3><p>Zieh mit dem Daumen, um zu laufen, oder tippe auf eine Stelle. Am Computer gehen auch WASD und die Pfeiltasten.</p>

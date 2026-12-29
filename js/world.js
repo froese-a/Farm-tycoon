@@ -1,7 +1,7 @@
 /* Der Hof in 3D: Aufbau der Szene, Kamera, Tageslicht, Regen, Bewegung. */
 (function () {
   'use strict';
-  const T = THREE, M = Models, { CROPS, ANIMALS, MAP, FIELD_CROPS, YIELD, clamp } = Farm;
+  const T = THREE, M = Models, { CROPS, ANIMALS, MAP, FIELD_CROPS, cropOf, YIELD, clamp } = Farm;
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let seedN = 11;
   const rnd = () => ((seedN = (seedN * 16807) % 2147483647) / 2147483647); // Landschaft immer gleich
@@ -12,6 +12,8 @@
   const APPLES = [[-21, -13.5, 1], [-20.6, -2.6, 1.05], [-20.5, -8, 0.95], [20, -13.5, 1], [22.6, -17, 1]];
   const PLANTS = { weizen: 9, mais: 6, gerste: 9, hafer: 8, roggen: 9, apfel: 3, kuerbis: 5, honig: 3, sonnenblume: 6, traube: 4 }; // Pflanzen pro Reihe
   const STAYS = { apfel: 1, honig: 1, traube: 1 }; // bleiben nach der Ernte stehen, nur die Früchte verschwinden
+
+  const LAND = MAP.LAND, TILE = 110, SLOTS = 14; // so viele Streifen Neuland werden höchstens gleichzeitig gezeigt
 
   class World {
     constructor(canvas, sim) {
@@ -66,15 +68,16 @@
       const paint = (geo, base) => {
         const p = geo.attributes.position, a = new Float32Array(p.count * 3), c = new T.Color();
         for (let i = 0; i < p.count; i += 3) {
-          const x = p.getX(i), z = p.getZ(i), n = Math.sin(x * 0.19) * Math.cos(z * 0.23) + Math.sin(x * 0.07 + z * 0.11);
+          const x = p.getX(i), z = p.getZ(i), n = Math.sin(x * 0.19) * Math.cos(z * 0.22848) + Math.sin(x * 0.07 + z * 0.11424); // wiederholt sich alle 110 Einheiten nahtlos
           c.set(base).offsetHSL(n * 0.008, 0, n * 0.013 + (rnd() - 0.5) * 0.008);
           for (let k = 0; k < 3; k++) a.set([c.r, c.g, c.b], (i + k) * 3);
         }
         geo.setAttribute('color', new T.BufferAttribute(a, 3));
         return geo;
       };
-      this.mesh(paint(g.toNonIndexed(), '#7fbe4b'), 0, -0.05, 0, 0, false);
-      this.mesh(paint(ring, '#7fbe4b'), 0, 0, -4, 0, false);
+      this.far = this.mesh(paint(g.toNonIndexed(), '#7fbe4b'), 0, -0.05, 0, 0, false);
+      this.meadow = paint(ring, '#7fbe4b');
+      this.mesh(this.meadow, 0, 0, -4, 0, false);
       // Hügel am Horizont
       for (const [x, z, w, h, c] of [[-60, -78, 46, 13, '#73b049'], [-8, -92, 58, 17, '#68a548'], [52, -80, 48, 13, '#78b54c'], [-95, -45, 40, 12, '#68a548'], [96, -40, 42, 12, '#6cab49']])
         this.mesh(M.part(new T.SphereGeometry(1, 28, 14), c, { s: [w, h, w * 0.6] }), x, -2, z, 0, false);
@@ -93,6 +96,7 @@
         if (!free(x, z) || Math.abs(z - ROAD_Z) < 4 || (z > 21 && z < 60 && Math.abs(x) < 46)) continue;
         // Bäume auf noch nicht gekauftem Land werden beim Kauf gerodet
         const inside = Object.keys(wild).find((a) => { const [x0, x1, z0, z1] = MAP.AREAS[a].box; return x > x0 - 2 && x < x1 + 2 && z > z0 - 1 && z < z1 + 1; });
+        if (z >= 60 && Math.abs(x) < 46) continue; // hier entsteht Neuland
         (inside ? wild[inside] : spots)[rnd() < 0.5 ? 'laub' : 'tanne'].push([x, z, 0.8 + rnd() * 0.7]);
       }
       for (const k in spots) this.instances(M.tree(k), spots[k]);
@@ -108,6 +112,17 @@
       // Wege, die erst mit dem Kauf erscheinen
       const later = (a, x, z, w, d) => { const m = path(x, z, w, d, '#d9b983', 0.028); m.userData.own = true; this.areas[a].push(m); };
       later('west', -28.6, 12.2, 2.4, 9.4); later('west', -33, -0.6, 1.5, 12); later('east', 14.6, 7.4, 20, 1.5); later('east', 33.5, 7.4, 18, 1.5); later('south', -28.6, 22.4, 2.4, 4); later('south', -9, 23.4, 41, 1.6);
+      // Neuland: Weg in der Mitte, Zaun am Ende, zwei Wiesenstücke mit Bäumen, die mit der Kamera weiterwandern
+      this.lane = path(LAND.lane, 0, 1.5, 1, '#d9b983', 0.028);
+      this.edge = this.mesh(M.border(55), -2.7, 0, 33);
+      this.tiles = [0, 1].map(() => {
+        const g = new T.Group(), ground = new T.Mesh(this.meadow, this.mat); ground.receiveShadow = true; g.add(ground);
+        for (const k of ['laub', 'tanne']) {
+          const spots = Array.from({ length: 26 }, (_, i) => [(i % 2 ? 31 : -36) + (i % 2 ? 1 : -1) * Math.random() * 24, (Math.random() - 0.5) * (TILE - 4), 0.8 + Math.random() * 0.6]), m = this.instances(M.tree(k), spots);
+          g.add(m);
+        }
+        this.scene.add(g); return g;
+      });
       const flowers = { '#ffffff': [], '#ffd23c': [], '#f27ba5': [] }, tufts = [];
       for (let i = 0; i < 420; i++) {
         const x = -22 + rnd() * 54, z = -17 + rnd() * 33;
@@ -131,10 +146,11 @@
       for (let i = 0; i < 5; i++) wild.push(M.part(M.ball, '#a9a79d', { p: [(rnd() - 0.5) * 4.4, 0.12, (rnd() - 0.5) * 4.4], s: [0.3, 0.2, 0.26] }));
       wild.push(M.part(M.box, '#7b5638', { p: [0, 0.6, 0], s: [0.14, 1.2, 0.14] }), M.part(M.box, '#c98d55', { p: [0, 1.15, 0.09], s: [1.5, 0.75, 0.1] }));
       const wildGeo = M.merge(wild), lawn = M.part(M.box, '#8fc957', { p: [0, 0.05, 0], s: [FIELD, 0.12, FIELD] });
-      this.fields = Array.from({ length: FIELD_CROPS.length }, (_, i) => {
-        const p = fieldPos(i);
-        return { pos: p, soil: this.mesh(STAYS[FIELD_CROPS[i]] ? lawn : soilGeo, p.x, 0, p.z), wild: this.mesh(wildGeo, p.x, 0, p.z), crop: null, shown: -1, plants: null };
-      });
+      this.soils = { soil: soilGeo, lawn };
+      const slot = (i) => { const p = fieldPos(i); return { i, pos: p, soil: this.mesh(STAYS[cropOf(i)] ? lawn : soilGeo, p.x, 0, p.z), wild: null, crop: null, shown: -1, plants: null }; };
+      this.fields = FIELD_CROPS.map((_, i) => { const f = slot(i); f.wild = this.mesh(wildGeo, f.pos.x, 0, f.pos.z); return f; });
+      // Felder auf dem Neuland teilen sich feste Plätze, weil immer nur ein Teil davon zu sehen ist
+      this.strips = Array.from({ length: SLOTS * LAND.row }, (_, j) => slot(FIELD_CROPS.length + j));
     }
     cropMaterial(stiff) {
       const m = new T.MeshLambertMaterial({ vertexColors: true }), ripe = { value: 0 };
@@ -153,9 +169,28 @@
       m.userData.ripe = ripe;
       return m;
     }
-    syncField(i) {
-      const f = this.fields[i], s = this.sim.s.fields[i], mine = !!this.sim.s.built['field' + i], kind = mine ? FIELD_CROPS[i] : null;
-      f.soil.visible = mine; f.wild.visible = !mine && this.sim.owns(f.pos.x, f.pos.z);
+    syncLand() {
+      const n = this.sim.s.land, south = !!this.sim.s.built.area_south, end = MAP.landEnd(n), z = this.view.z;
+      const first = clamp(Math.floor((z - LAND.z) / LAND.depth) - (SLOTS >> 1) + 1, 0, Math.max(0, n - SLOTS));
+      this.strips.forEach((f, j) => {
+        const strip = Math.floor(j / LAND.row), k = first + ((strip - first) % SLOTS + SLOTS) % SLOTS, i = FIELD_CROPS.length + k * LAND.row + (j % LAND.row);
+        if (f.i !== i) {
+          f.i = i; f.pos = fieldPos(i); f.shown = -1;
+          f.soil.position.set(f.pos.x, 0, f.pos.z); f.soil.geometry = this.soils[STAYS[cropOf(i)] ? 'lawn' : 'soil'];
+          if (f.plants) f.plants.boundingSphere.center.set(f.pos.x, 1, f.pos.z);
+        }
+        this.syncField(f);
+        if (f.plants) f.plants.castShadow = Math.hypot(f.pos.x - this.view.x, f.pos.z - z) < 25; // weit weg fallen fehlende Schatten nicht auf
+      });
+      this.edge.visible = south; this.edge.position.z = end + 0.1;
+      this.lane.visible = n > 0; this.lane.scale.z = end - 24; this.lane.position.z = (end + 24) / 2;
+      this.far.position.z = Math.max(0, z);
+      const at = (z + 4) / TILE + 0.5, t = Math.floor(at), near = Math.max(1, t), other = near > 1 && at - t < 0.5 ? near - 1 : near + 1;
+      for (const k of [near, other]) this.tiles[k % 2].position.z = -4 + TILE * k;
+    }
+    syncField(f) {
+      const i = f.i, mine = this.sim.hasField(i), s = this.sim.s.fields[i], kind = mine ? cropOf(i) : null;
+      f.soil.visible = mine; if (f.wild) f.wild.visible = !mine && this.sim.owns(f.pos.x, f.pos.z);
       if (f.crop !== kind) {
         if (f.plants) { this.scene.remove(f.plants); f.plants.material.dispose(); f.plants.dispose(); f.plants = null; }
         f.crop = kind; f.shown = -1;
@@ -284,8 +319,12 @@
     }
     react(e) {
       const pal = { weizen: ['#f4c63d', '#dcab3a'], mais: ['#ffc21f', '#68a83c'], gerste: ['#e6c877', '#f3dd9d'], hafer: ['#f3e3b3', '#d9c489'], roggen: ['#c8904a', '#b98a4a'], apfel: ['#e0322b', '#4b9a3c'], kuerbis: ['#f08a1d', '#4f9b45'], honig: ['#ffd23c', '#f5a623'], sonnenblume: ['#ffc91f', '#5b3a1e'], traube: ['#6d3fa0', '#5fae3c'] };
-      if (e.type === 'cut') this.burst(fieldPos(e.field), pal[FIELD_CROPS[e.field]]);
+      if (e.type === 'cut') this.burst(fieldPos(e.field), pal[cropOf(e.field)]);
       if (e.type === 'fish') this.burst({ x: POND[0], z: POND[1] }, ['#d6f0ff', '#57b8cf'], 22);
+      if (e.type === 'built' && e.id === 'land') {
+        this.peek = 2.6;
+        for (let i = 0; i < 6; i++) this.burst(fieldPos(this.sim.s.fields.length - 1 - i), ['#ffc928', '#ffffff', '#7fbe4b'], 16);
+      }
       if (e.type === 'built') { const p = this.crowd.list.find((q) => q.id === e.id); if (p) this.burst(p, ['#ffc928', '#ffffff', '#d23a2e'], 34); }
       if (e.type === 'deliver' && this.truckT < 0) this.truckT = 0;
     }
@@ -303,13 +342,14 @@
     // Kamera bleibt bei der Spielfigur
     follow(x, z, now = false) {
       const b = this.sim.s.built;
-      Object.assign(this.goal, { x: clamp(x, b.area_west ? -39 : -20, b.area_east ? 41 : 21), z: clamp(z + (this.w / this.h < 0.9 ? 1.5 : 0.6), -14, b.area_south ? 31 : 19) });
+      Object.assign(this.goal, { x: clamp(x, b.area_west ? -39 : -20, b.area_east ? 41 : 21), z: clamp(z + (this.w / this.h < 0.9 ? 1.5 : 0.6), -14, b.area_south ? MAP.landEnd(this.sim.s.land) - 2 : 19) });
+      if (this.peek > 0) Object.assign(this.goal, { x: -4, z: MAP.landEnd(this.sim.s.land) - 4 }); // kurz das neue Land zeigen
       if (now) Object.assign(this.view, this.goal);
     }
     zoomBy(f) { this.goal.dist = clamp(this.goal.dist * f, 26, 82); }
     lookAt(x, z, dist) { Object.assign(this.goal, { x, z, dist }); }
     project(v, out) { const p = this.v || (this.v = new T.Vector3()); p.copy(v).project(this.camera); out.x = (p.x * 0.5 + 0.5) * this.w; out.y = (-p.y * 0.5 + 0.5) * this.h; return out; }
-    fieldAt(x, z) { for (let i = 0; i < FIELD_CROPS.length; i++) { const p = fieldPos(i); if (Math.abs(x - p.x) < 2.9 && Math.abs(z - p.z) < 2.9) return i; } return -1; }
+    fieldAt(x, z) { return MAP.fieldAt(x, z); }
     // Punkt am Boden unter dem Finger
     ground(px, py) {
       const ray = this.ray || (this.ray = new T.Raycaster());
@@ -321,7 +361,9 @@
     update(dt) {
       const s = this.sim.s, t = (this.time += dt);
       if (!calm) this.uTime.value = t;
-      for (let i = 0; i < FIELD_CROPS.length; i++) this.syncField(i);
+      this.peek = Math.max(0, (this.peek || 0) - dt);
+      for (const f of this.fields) this.syncField(f);
+      this.syncLand();
       for (const a in this.areas) for (const m of this.areas[a]) m.visible = !!s.built['area_' + a] === !!m.userData.own;
       this.syncPens(); this.dock.visible = !!s.built.dock;
       const v = this.view, g = this.goal, k = calm ? 1 : 1 - Math.exp(-dt * 9);
