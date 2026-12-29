@@ -1,7 +1,7 @@
 /* Die Spielfigur: laufen und Hindernissen ausweichen. Gearbeitet wird von selbst, sobald man am richtigen Ort steht. */
 (function () {
   'use strict';
-  const T = THREE, { MAP, clamp, FIELD_CROPS } = Farm;
+  const T = THREE, { MAP, FIELD_CROPS } = Farm;
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // Rechtecke, durch die niemand laufen kann: Mitte x, Mitte z, halbe Breite, halbe Tiefe
@@ -33,7 +33,7 @@
     }
     blocked(x, z) {
       const r = 0.32;
-      if (x < -23 || x > 24.5 || z < -18.5 || z > 21) return true;
+      if (!this.sim.owns(x, z)) return true;
       for (const [a, b, w, d] of WALLS) if (Math.abs(x - a) < w + r && Math.abs(z - b) < d + r) return true;
       for (const k in MAP.STANDS) { const [a, b] = MAP.STANDS[k]; if (this.sim.open(k) && Math.abs(x - a) < 0.85 + r && Math.abs(z - b) < 0.5 + r) return true; }
       for (const [a, b, q] of ROUNDS) if (Math.hypot(x - a, z - b) < q + r) return true;
@@ -45,7 +45,7 @@
       const stuck = this.blocked(this.x, this.z); // wer feststeckt, weil gerade etwas gebaut wurde, darf heraus
       for (const turn of [0, 0.6, -0.6, 1.2, -1.2]) {
         const c = Math.cos(turn), s = Math.sin(turn), l = dist * (turn ? c : 1), x = this.x + (dx * c - dz * s) * l, z = this.z + (dx * s + dz * c) * l;
-        if (stuck || !this.blocked(x, z)) { this.x = clamp(x, -23, 24.5); this.z = clamp(z, -18.5, 21); return; }
+        if (stuck ? this.sim.owns(x, z) : !this.blocked(x, z)) { this.x = x; this.z = z; return; }
       }
     }
     walkTo(p) { this.to = { x: p.x, z: p.z, stuck: 0 }; }

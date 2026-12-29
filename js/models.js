@@ -98,6 +98,40 @@
       }
       return merge(o);
     },
+    apfel() {
+      const o = [part(new T.CylinderGeometry(0.09, 0.14, 0.8, 6, 1, true), '#7b5638', { p: [0, 0.4, 0], color2: '#7b5638' })];
+      for (const [x, y, z, q, c] of [[0, 1.25, 0, 0.62, '#4b9a3c'], [0.36, 1.05, 0.14, 0.42, '#58a844'], [-0.34, 1.08, 0.16, 0.44, '#428c37'], [0.05, 1.08, -0.36, 0.44, '#428c37'], [0.06, 1.65, 0.04, 0.4, '#67b54e']]) o.push(part(ball, c, { p: [x, y, z], s: q, color2: c }));
+      for (let i = 0; i < 12; i++) o.push(part(seed, '#8cc63f', { p: [Math.cos(i * 2.4) * 0.64, 0.85 + (i % 5) * 0.17, Math.sin(i * 2.4) * 0.62], s: 0.1, color2: '#e0322b' }));
+      return merge(o);
+    },
+    kuerbis() {
+      const o = [part(new T.SphereGeometry(1, 10, 6), '#7fae3f', { p: [0, 0.27, 0], s: [0.38, 0.28, 0.38], color2: '#f08a1d' }), part(stalk, '#4f8f3c', { p: [0.02, 0.58, 0], r: [0, 0, 0.3], s: [0.05, 0.18, 0.05], color2: '#5c7a36' })];
+      for (let i = 0; i < 5; i++) { const a = i * 1.257; o.push(part(seed, '#4f9b45', { p: [Math.cos(a) * 0.5, 0.14, Math.sin(a) * 0.5], s: [0.2, 0.05, 0.2], color2: '#5f9a3c' })); }
+      return merge(o);
+    },
+    honig() {
+      const o = [];
+      for (const [y, c, d] of [[0.35, '#ffe08a', '#ffd23c'], [0.65, '#fff6e6', '#fff6e6'], [0.95, '#ffe08a', '#ffd23c']]) o.push(part(box, c, { p: [0, y, 0], s: [0.72, 0.28, 0.62], color2: d }));
+      o.push(part(box, '#8a5a34', { p: [0, 1.14, 0], s: [0.86, 0.1, 0.76], color2: '#8a5a34' }), part(box, '#3a2620', { p: [0, 0.3, 0.32], s: [0.3, 0.07, 0.03], color2: '#3a2620' }));
+      for (const x of [-0.28, 0.28]) o.push(part(box, '#8a5a34', { p: [x, 0.1, 0], s: [0.09, 0.22, 0.5], color2: '#8a5a34' }));
+      for (let i = 0; i < 9; i++) { const a = i * 0.7 + 0.3, q = 0.72 + (i % 3) * 0.14, c = ['#f27ba5', '#ffffff', '#9a7be0'][i % 3]; o.push(part(stalk, '#4b8f35', { p: [Math.cos(a) * q, 0.14, Math.sin(a) * q], s: [0.02, 0.28, 0.02], color2: '#4b8f35' }), part(seed, c, { p: [Math.cos(a) * q, 0.31, Math.sin(a) * q], s: [0.11, 0.06, 0.11], color2: c })); }
+      for (let i = 0; i < 4; i++) o.push(part(seed, '#e59b00', { p: [Math.cos(i * 1.8) * 0.5, 1.35 + (i % 2) * 0.22, Math.sin(i * 1.8) * 0.5], s: [0.07, 0.05, 0.05], color2: '#e59b00' }));
+      return merge(o);
+    },
+    sonnenblume() {
+      const o = [part(stalk, '#4f9b34', { p: [0, 0.8, 0], s: [0.045, 1.6, 0.045], color2: '#5c9a36' }), part(new T.CylinderGeometry(0.17, 0.17, 0.08, 9), '#6fae35', { p: [0, 1.68, 0.06], r: [1.05, 0, 0], color2: '#5b3a1e' })];
+      for (let i = 0; i < 9; i++) { const a = i * 0.698, g = part(seed, '#7fb83f', { p: [Math.cos(a) * 0.27, 0, Math.sin(a) * 0.27], r: [0, -a, 0], s: [0.15, 0.03, 0.08], color2: '#ffc91f' }); o.push(g.rotateX(1.05).translate(0, 1.68, 0.06)); }
+      for (const [y, a] of [[0.5, 0], [0.8, 2.2], [1.1, 4.1]]) o.push(part(seed, '#4aa336', { p: [Math.cos(a) * 0.2, y, Math.sin(a) * 0.2], r: [0, -a, 0.4], s: [0.22, 0.03, 0.12], color2: '#4f9434' }));
+      return merge(o);
+    },
+    traube() {
+      const o = [];
+      for (const x of [-0.42, 0.42]) o.push(part(stalk, '#8a5a34', { p: [x, 0.65, 0], s: [0.05, 1.3, 0.05], color2: '#8a5a34' }));
+      o.push(part(box, '#8a5a34', { p: [0, 1.2, 0], s: [1.1, 0.05, 0.05], color2: '#8a5a34' }), part(stalk, '#6b4a30', { p: [0, 0.55, 0], s: [0.06, 1.1, 0.06], color2: '#6b4a30' }));
+      for (const [x, y, q] of [[-0.35, 1.22, 0.24], [0, 1.32, 0.27], [0.35, 1.22, 0.24], [-0.18, 0.98, 0.18], [0.2, 0.98, 0.18]]) o.push(part(seed, '#4b9a3c', { p: [x, y, 0], s: [q, q * 0.8, 0.2], color2: '#5a9a3a' }));
+      for (const x of [-0.32, 0.02, 0.34]) for (const [dx, y, q] of [[-0.05, 0.86, 0.085], [0.05, 0.84, 0.085], [0, 0.74, 0.08], [0, 0.65, 0.055]]) o.push(part(seed, '#9fcf62', { p: [x + dx, y, 0.15], s: q, color2: '#6d3fa0' }));
+      return merge(o);
+    },
   };
 
   const legs = (color, x, z, h, w) => [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => part(box, color, { p: [a * x, h / 2, b * z], s: [w, h, w] }));
@@ -160,6 +194,14 @@
       ]);
     },
   };
+
+  animals.ziege = () => merge([
+    part(smooth, '#c9a27a', { p: [0, 0.76, 0], s: [0.56, 0.32, 0.3] }), part(smooth, '#fff6e6', { p: [-0.18, 0.72, 0], s: [0.36, 0.33, 0.31] }),
+    part(smooth, '#c9a27a', { p: [0.56, 1.08, 0], r: [0, 0, 0.7], s: [0.28, 0.16, 0.16] }), part(smooth, '#fff6e6', { p: [0.76, 1.18, 0], r: [0, 0, -0.45], s: [0.24, 0.15, 0.14] }),
+    part(cone, '#fff6e6', { p: [0.86, 0.95, 0], r: [Math.PI, 0, 0], s: [0.05, 0.22, 0.05] }), part(cone, '#fff6e6', { p: [-0.58, 0.96, 0], r: [0, 0, 0.7], s: [0.07, 0.24, 0.07] }),
+    ...[1, -1].flatMap((k) => [part(cone, '#6b5a4a', { p: [0.6, 1.43, k * 0.08], r: [k * 0.2, 0, 0.5], s: [0.045, 0.34, 0.045] }), part(ball, '#a9835c', { p: [0.62, 1.2, k * 0.2], r: [k * 0.5, 0, 0], s: [0.06, 0.05, 0.14] })]),
+    ...legs('#8a6a4a', 0.32, 0.17, 0.5, 0.1), ...eyes(0.8, 1.26, 0.12, 0.03),
+  ]);
 
   function barn() {
     const red = '#b8322a', white = '#fff6e6', o = [
@@ -230,9 +272,9 @@
     part(new T.CylinderGeometry(r, r, w, 16), '#2b2a2c', { p: [x, y, z], r: [Math.PI / 2, 0, 0] }),
     part(new T.CylinderGeometry(r * 0.5, r * 0.5, w + 0.04, 10), hub, { p: [x, y, z], r: [Math.PI / 2, 0, 0] }),
   ];
-  function tractor() {
-    const g = '#2f8f3e', o = [
-      part(box, g, { p: [0.75, 0.95, 0], s: [1.5, 0.65, 0.75] }), part(box, '#256f31', { p: [-0.35, 0.8, 0], s: [1, 0.6, 0.85] }),
+  function tractor(g = '#2f8f3e', dark = '#256f31') {
+    const o = [
+      part(box, g, { p: [0.75, 0.95, 0], s: [1.5, 0.65, 0.75] }), part(box, dark, { p: [-0.35, 0.8, 0], s: [1, 0.6, 0.85] }),
       part(box, '#ffc928', { p: [1.51, 0.95, 0], s: [0.05, 0.5, 0.6] }), part(tube, '#3a3a3c', { p: [1.05, 1.6, 0.22], s: [0.05, 0.8, 0.05] }),
       part(box, g, { p: [-0.4, 2.2, 0], s: [1.25, 0.1, 1.15] }), part(box, '#bfe4ee', { p: [-0.35, 1.62, 0], s: [0.85, 1, 0.8] }),
       part(box, g, { p: [-0.55, 1.28, 0.62], s: [1.1, 0.1, 0.38] }), part(box, g, { p: [-0.55, 1.28, -0.62], s: [1.1, 0.1, 0.38] }),
@@ -297,16 +339,22 @@
       wolle: merge([part(smooth, '#fff6e2', { p: [0, 0.12, 0], s: [0.17, 0.125, 0.15] }), part(new T.TorusGeometry(0.14, 0.022, 5, 12), '#e07b92', { p: [0, 0.12, 0], r: [0.5, 0.4, 0] })]),
       trueffel: merge([[0, 0.1, 0, 0.12], [0.11, 0.07, 0.05, 0.075], [-0.1, 0.07, -0.05, 0.08]].map(([x, y, z, r], i) => part(ball, ['#5b4032', '#6d4d3c', '#4a3328'][i], { p: [x, y, z], s: r }))),
       rotauge: fishy('#8fb3bf', '#e4eef0', '#e0533a', 0.85), karpfen: fishy('#c08a3a', '#f0cf8a', '#8f5f22', 1), forelle: fishy('#7d9a5c', '#f6c9a8', '#a96b4a', 1), zander: fishy('#7f8f6a', '#e8ead2', '#5d6b4a', 1.1), hecht: fishy('#4f7f3f', '#e9e6a8', '#a5602f', 1.25), wels: fishy('#4a4a58', '#b9b4b8', '#33333f', 1.35),
+      apfel: merge([[-0.09, 0], [0.09, 0.05], [0.02, -0.1]].flatMap(([x, z]) => [part(ball, '#e0322b', { p: [x, 0.1, z], s: 0.095 }), part(stalk, '#6b4a30', { p: [x, 0.21, z], s: [0.012, 0.07, 0.012] })])),
+      kuerbis: merge([part(new T.SphereGeometry(1, 9, 6), '#f08a1d', { p: [0, 0.11, 0], s: [0.17, 0.12, 0.17] }), part(stalk, '#4f8f3c', { p: [0, 0.25, 0], s: [0.025, 0.07, 0.025] })]),
+      kaese: merge([part(new T.CylinderGeometry(0.17, 0.17, 0.15, 12), '#ffe08a', { p: [0, 0.08, 0] }), part(new T.CylinderGeometry(0.12, 0.12, 0.02, 12), '#fff6e6', { p: [0, 0.165, 0] })]),
+      honig: merge([part(new T.CylinderGeometry(0.12, 0.12, 0.19, 9), '#f5a623', { p: [0, 0.1, 0] }), part(new T.CylinderGeometry(0.13, 0.13, 0.05, 9), '#fff6e6', { p: [0, 0.215, 0] })]),
+      sonnenblume: merge([part(new T.CylinderGeometry(0.19, 0.19, 0.04, 9), '#ffc91f', { p: [0, 0.12, 0] }), part(new T.CylinderGeometry(0.09, 0.09, 0.07, 8), '#5b3a1e', { p: [0, 0.13, 0] }), part(stalk, '#4f9b34', { p: [-0.12, 0.06, 0], r: [0, 0, 1.5], s: [0.025, 0.24, 0.025] })]),
+      traube: merge([[-0.1, 0.13, 0], [0, 0.14, 0.06], [0, 0.14, -0.06], [0.09, 0.12, 0], [0.02, 0.06, 0], [0.16, 0.08, 0], [-0.04, 0.07, 0.07]].map(([x, y, z]) => part(seed, '#6d3fa0', { p: [x, y, z], s: 0.075 })).concat(part(seed, '#5fae3c', { p: [-0.17, 0.17, 0], s: [0.1, 0.03, 0.09] }))),
       geld: merge([part(box, '#6fbf6a', { p: [0, 0.04, 0], s: [0.36, 0.08, 0.22] }), part(box, '#e9f7dc', { p: [0, 0.045, 0], s: [0.09, 0.085, 0.225] })]),
     };
   }
   // Offener Hofladen: Holzboden, Auslagen, Kasse
-  function shopFloor() {
+  function shopFloor(w = 19.4) {
     const o = [];
-    for (let i = 0; i < 14; i++) o.push(part(box, i % 2 ? '#e3bd86' : '#dbb279', { p: [0, 0.03, -3.4 + i * 0.52], s: [19.4, 0.06, 0.52] }));
+    for (let i = 0; i < 14; i++) o.push(part(box, i % 2 ? '#e3bd86' : '#dbb279', { p: [0, 0.03, -3.4 + i * 0.52], s: [w, 0.06, 0.52] }));
     return merge(o);
   }
-  const TRIM = { weizen: '#dda227', mais: '#ffc21f', gerste: '#cfa94f', hafer: '#c9a85c', roggen: '#a86f34', ei: '#d23a2e', milch: '#2a7fa8', wolle: '#e07b92', trueffel: '#7a5642', fisch: '#3aa8a0' };
+  const TRIM = { weizen: '#dda227', mais: '#ffc21f', gerste: '#cfa94f', hafer: '#c9a85c', roggen: '#a86f34', ei: '#d23a2e', milch: '#2a7fa8', wolle: '#e07b92', trueffel: '#7a5642', fisch: '#3aa8a0', apfel: '#c9302a', kuerbis: '#f08a1d', kaese: '#e8c75a', honig: '#f5a623', sonnenblume: '#5b3a1e', traube: '#6d3fa0' };
   function stand(k) {
     const o = [part(box, '#b57b47', { p: [0, 0.45, 0], s: [1.6, 0.78, 0.9] }), part(box, '#8a5a34', { p: [0, 0.86, 0], s: [1.74, 0.08, 1.02] }), part(box, TRIM[k], { p: [0, 0.5, 0.47], s: [1.62, 0.46, 0.06] }), part(box, '#ffffff', { p: [0, 0.5, 0.505], s: [0.62, 0.3, 0.03] })];
     for (const x of [-0.84, 0.84]) o.push(part(box, '#c98d55', { p: [x, 0.95, 0], s: [0.06, 0.14, 1.02] }));
@@ -332,6 +380,13 @@
     rail(-w * 0.35, d / 2, w * 0.3, true); rail(w * 0.35, d / 2, w * 0.3, true);
     return merge(o);
   }
+  // Gerader Zaun entlang x, trennt noch nicht gekauftes Land ab
+  function border(len) {
+    const o = [], n = Math.round(len / 2.4);
+    for (let i = 0; i <= n; i++) o.push(part(box, '#a97345', { p: [-len / 2 + (len * i) / n, 0.5, 0], s: [0.18, 1, 0.18] }));
+    for (const y of [0.4, 0.78]) o.push(part(box, '#b98250', { p: [0, y, 0], s: [len, 0.11, 0.07] }));
+    return merge(o);
+  }
   // Kleiner Unterstand, Dachfarbe je Tierart
   const shed = (color) => merge([
     part(box, '#c98d55', { p: [0, 0.85, -0.7], s: [2.6, 1.7, 0.12] }), part(box, '#b57b47', { p: [-1.25, 0.85, 0], s: [0.12, 1.7, 1.5] }), part(box, '#b57b47', { p: [1.25, 0.85, 0], s: [0.12, 1.7, 1.5] }),
@@ -347,5 +402,5 @@
   };
   const fish = () => merge([part(smooth, '#2b6e80', { s: [0.42, 0.08, 0.15] }), part(blade, '#2b6e80', { p: [-0.48, 0, 0], r: [0, 0, -Math.PI / 2], s: [0.2, 0.25, 0.04] })]);
 
-  window.Models = { part, merge, box, ball, smooth, tube, cone, pyramid, blade, plants, animals, barn, house, houseWindows, silo, mill, millSails, tractor, truck, tree, fence, shed, trough, dock, fish, person, rod, ROD_TIP, goods, shopFloor, stand, desk, padFrame };
+  window.Models = { part, merge, box, ball, smooth, tube, cone, pyramid, blade, plants, animals, barn, house, houseWindows, silo, mill, millSails, tractor, truck, tree, fence, shed, trough, dock, fish, person, rod, ROD_TIP, goods, shopFloor, stand, desk, border, padFrame };
 })();

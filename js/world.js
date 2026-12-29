@@ -9,8 +9,9 @@
   const FIELD = 5.2;
   const fieldPos = (i) => { const [x, z] = MAP.fieldPos(i); return new T.Vector3(x, 0, z); };
   const { PENS, PEN_W, PEN_D, POND, TRUCK } = MAP, ROAD_Z = 18.6;
-  const APPLES = [[-19.5, 11, 1], [-20.5, 5, 0.9], [-20, -1.5, 1.05], [-20.5, -8, 0.95], [20, -13.5, 1], [23.5, 9.5, 1]];
-  const PLANTS = { weizen: 9, mais: 6, gerste: 9, hafer: 8, roggen: 9 }; // Pflanzen pro Reihe
+  const APPLES = [[-21, -13.5, 1], [-20.6, -2.6, 1.05], [-20.5, -8, 0.95], [20, -13.5, 1], [22.6, -17, 1]];
+  const PLANTS = { weizen: 9, mais: 6, gerste: 9, hafer: 8, roggen: 9, apfel: 3, kuerbis: 5, honig: 3, sonnenblume: 6, traube: 4 }; // Pflanzen pro Reihe
+  const STAYS = { apfel: 1, honig: 1, traube: 1 }; // bleiben nach der Ernte stehen, nur die Früchte verschwinden
 
   class World {
     constructor(canvas, sim) {
@@ -86,16 +87,30 @@
       path(5, 7.3, 3.4, 1.6, '#d9b983', 0.032);
       // Bäume und Blumen
       const free = (x, z) => !(x > -21 && x < 25 && z > -19 && z < 21.5);
-      const spots = { laub: [], tanne: [], apfel: APPLES };
+      const spots = { laub: [], tanne: [], apfel: APPLES }, wild = { west: { laub: [], tanne: [] }, east: { laub: [], tanne: [] } };
       for (let i = 0; i < 230; i++) {
         const a = rnd() * 6.283, r = 27 + rnd() * 62, x = Math.cos(a) * r, z = Math.sin(a) * r * 0.9 - 6;
         if (!free(x, z) || Math.abs(z - ROAD_Z) < 4 || (z > 21 && z < 60 && Math.abs(x) < 46)) continue;
-        spots[rnd() < 0.5 ? 'laub' : 'tanne'].push([x, z, 0.8 + rnd() * 0.7]);
+        // Bäume auf noch nicht gekauftem Land werden beim Kauf gerodet
+        const inside = Object.keys(wild).find((a) => { const [x0, x1, z0, z1] = MAP.AREAS[a].box; return x > x0 - 2 && x < x1 + 2 && z > z0 - 1 && z < z1 + 1; });
+        (inside ? wild[inside] : spots)[rnd() < 0.5 ? 'laub' : 'tanne'].push([x, z, 0.8 + rnd() * 0.7]);
       }
       for (const k in spots) this.instances(M.tree(k), spots[k]);
+      this.areas = { west: [], east: [], south: [] };
+      for (const a in wild) {
+        const [x0, x1, z0, z1] = MAP.AREAS[a].box;
+        for (let i = 0; i < 9; i++) { const z = z0 + 1 + rnd() * 32; wild[a][i % 2 ? 'laub' : 'tanne'].push([x0 + 3 + rnd() * (x1 - x0 - 5), z, 0.8 + rnd() * 0.5]); }
+        for (const k in wild[a]) if (wild[a][k].length) this.areas[a].push(this.instances(M.tree(k), wild[a][k]));
+      }
+      this.areas.west.push(this.mesh(M.border(33), -22.6, 0, -1.5, Math.PI / 2));
+      this.areas.east.push(this.mesh(M.border(33), 24.2, 0, -1.5, Math.PI / 2));
+      this.areas.south.push(this.mesh(M.border(55), -2.7, 0, 21.4));
+      // Wege, die erst mit dem Kauf erscheinen
+      const later = (a, x, z, w, d) => { const m = path(x, z, w, d, '#d9b983', 0.028); m.userData.own = true; this.areas[a].push(m); };
+      later('west', -28.6, 12.2, 2.4, 9.4); later('west', -33, -0.6, 1.5, 12); later('east', 14.6, 7.4, 20, 1.5); later('east', 33.5, 7.4, 18, 1.5); later('south', -28.6, 22.4, 2.4, 4); later('south', -9, 23.4, 41, 1.6);
       const flowers = { '#ffffff': [], '#ffd23c': [], '#f27ba5': [] }, tufts = [];
       for (let i = 0; i < 420; i++) {
-        const x = -30 + rnd() * 62, z = -17 + rnd() * 33;
+        const x = -22 + rnd() * 54, z = -17 + rnd() * 33;
         if ((x > -18.2 && x < 4.9 && z > -11 && z < 8) || (x > 4 && x < 22.6 && z > -11 && z < 6) || Math.hypot(x - POND[0], (z - POND[1]) * 1.6) < 8.2 || z < -10 || (z > 8.4 && x < 3) || Math.abs(x - 3.4) < 1.6) continue;
         if (i % 3) tufts.push([x, z, 0.7 + rnd() * 0.6]); else flowers[Object.keys(flowers)[i % 9 / 3]].push([x, z, 0.8 + rnd() * 0.5]);
       }
@@ -115,21 +130,21 @@
       for (let i = 0; i < 34; i++) wild.push(M.part(M.blade, i % 3 ? '#7da043' : '#a9bf5c', { p: [(rnd() - 0.5) * 4.8, 0.25, (rnd() - 0.5) * 4.8], r: [rnd() * 0.4, rnd() * 6, rnd() * 0.4], s: [0.09, 0.4 + rnd() * 0.4, 0.05] }));
       for (let i = 0; i < 5; i++) wild.push(M.part(M.ball, '#a9a79d', { p: [(rnd() - 0.5) * 4.4, 0.12, (rnd() - 0.5) * 4.4], s: [0.3, 0.2, 0.26] }));
       wild.push(M.part(M.box, '#7b5638', { p: [0, 0.6, 0], s: [0.14, 1.2, 0.14] }), M.part(M.box, '#c98d55', { p: [0, 1.15, 0.09], s: [1.5, 0.75, 0.1] }));
-      const wildGeo = M.merge(wild);
-      this.fields = Array.from({ length: 9 }, (_, i) => {
+      const wildGeo = M.merge(wild), lawn = M.part(M.box, '#8fc957', { p: [0, 0.05, 0], s: [FIELD, 0.12, FIELD] });
+      this.fields = Array.from({ length: FIELD_CROPS.length }, (_, i) => {
         const p = fieldPos(i);
-        return { pos: p, soil: this.mesh(soilGeo, p.x, 0, p.z), wild: this.mesh(wildGeo, p.x, 0, p.z), crop: null, shown: -1, plants: null };
+        return { pos: p, soil: this.mesh(STAYS[FIELD_CROPS[i]] ? lawn : soilGeo, p.x, 0, p.z), wild: this.mesh(wildGeo, p.x, 0, p.z), crop: null, shown: -1, plants: null };
       });
     }
-    cropMaterial() {
+    cropMaterial(stiff) {
       const m = new T.MeshLambertMaterial({ vertexColors: true }), ripe = { value: 0 };
       m.onBeforeCompile = (s) => {
-        s.uniforms.uRipe = ripe; s.uniforms.uTime = this.uTime;
+        s.uniforms.uRipe = ripe; s.uniforms.uSoft = { value: stiff ? 0.006 : 0.07 }; s.uniforms.uTime = this.uTime;
         s.vertexShader = s.vertexShader
-          .replace('#include <common>', '#include <common>\nattribute vec3 color2; uniform float uRipe; uniform float uTime;')
+          .replace('#include <common>', '#include <common>\nattribute vec3 color2; uniform float uRipe; uniform float uTime; uniform float uSoft;')
           .replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb = mix(color, color2, uRipe);')
           .replace('#include <begin_vertex>', `#include <begin_vertex>
-            float bend = position.y * position.y * 0.07;
+            float bend = position.y * position.y * uSoft;
             vec2 at = instanceMatrix[3].xz;
             transformed.x += sin(uTime * 1.6 + at.x * 0.7 + at.y * 0.35) * bend;
             transformed.z += cos(uTime * 1.2 + at.x * 0.4) * bend * 0.6;`);
@@ -140,30 +155,32 @@
     }
     syncField(i) {
       const f = this.fields[i], s = this.sim.s.fields[i], mine = !!this.sim.s.built['field' + i], kind = mine ? FIELD_CROPS[i] : null;
-      f.soil.visible = mine; f.wild.visible = !mine;
+      f.soil.visible = mine; f.wild.visible = !mine && this.sim.owns(f.pos.x, f.pos.z);
       if (f.crop !== kind) {
         if (f.plants) { this.scene.remove(f.plants); f.plants.material.dispose(); f.plants.dispose(); f.plants = null; }
         f.crop = kind; f.shown = -1;
         if (kind) {
           const n = PLANTS[kind];
-          f.plants = new T.InstancedMesh(this.plantGeo[kind], this.cropMaterial(), n * n);
-          f.plants.castShadow = f.plants.receiveShadow = true; f.plants.frustumCulled = false;
+          f.plants = new T.InstancedMesh(this.plantGeo[kind], this.cropMaterial(STAYS[kind]), n * n);
+          f.plants.castShadow = f.plants.receiveShadow = true; f.plants.boundingSphere = new T.Sphere(new T.Vector3(f.pos.x, 1, f.pos.z), 5); // Felder außerhalb des Bildes werden nicht gezeichnet
           f.jitter = Array.from({ length: n * n }, () => [Math.random() - 0.5, Math.random() - 0.5, Math.random() * 6.3, 0.85 + Math.random() * 0.3]);
           this.scene.add(f.plants);
         }
       }
-      if (f.plants) f.plants.count = s.g < 1 ? f.jitter.length : Math.ceil((f.jitter.length * s.n) / YIELD);
+      const stays = STAYS[kind];
+      if (stays && f.plants) f.plants.material.userData.ripe.value = s.g < 1 ? clamp((s.g - 0.6) / 0.4, 0, 1) : s.n / YIELD;
+      if (f.plants && !stays) f.plants.count = s.g < 1 ? f.jitter.length : Math.ceil((f.jitter.length * s.n) / YIELD);
       if (!f.plants || (Math.abs(s.g - f.shown) < 0.02 && !(s.g === 1 && f.shown < 1))) return;
       f.shown = s.g;
-      const n = PLANTS[kind], o = new T.Object3D(), gap = (FIELD - 0.7) / (n - 1);
-      const h = 0.12 + 0.88 * Math.min(1, s.g * 1.15), w = 0.35 + 0.65 * Math.min(1, s.g * 1.4);
+      const n = PLANTS[kind], o = new T.Object3D();
+      const h = stays ? 1 : 0.12 + 0.88 * Math.min(1, s.g * 1.15), w = stays ? 1 : 0.35 + 0.65 * Math.min(1, s.g * 1.4), pad = stays ? 0.6 : 0, step = (FIELD - 0.7 - pad * 2) / (n - 1), loose = stays ? 0.08 : 0.35;
       f.jitter.forEach(([jx, jz, r, k], j) => {
-        o.position.set(f.pos.x - FIELD / 2 + 0.35 + (j % n) * gap + jx * gap * 0.35, 0.12, f.pos.z - FIELD / 2 + 0.35 + Math.floor(j / n) * gap + jz * gap * 0.35);
-        o.rotation.y = r; o.scale.set(w * 1.15, h * k, w * 1.15); o.updateMatrix();
+        o.position.set(f.pos.x - FIELD / 2 + 0.35 + pad + (j % n) * step + jx * step * loose, 0.12, f.pos.z - FIELD / 2 + 0.35 + pad + Math.floor(j / n) * step + jz * step * loose);
+        o.rotation.y = kind === 'traube' || kind === 'honig' || kind === 'sonnenblume' ? (r - 3) * 0.06 : r; o.scale.set(w * 1.15, h * k, w * 1.15); o.updateMatrix();
         f.plants.setMatrixAt(j, o.matrix);
       });
       f.plants.instanceMatrix.needsUpdate = true;
-      f.plants.material.userData.ripe.value = clamp((s.g - 0.6) / 0.4, 0, 1);
+      if (!stays) f.plants.material.userData.ripe.value = clamp((s.g - 0.6) / 0.4, 0, 1);
     }
     buildYard() {
       this.mesh(M.barn(), -12.5, 0, -15.5, 0.05);
@@ -179,6 +196,7 @@
       this.truck = this.mesh(M.truck(), TRUCK[0], 0, TRUCK[1], 0);
       this.truckT = -1;
       this.tractor = this.mesh(M.tractor(), 3.4, 0, -9, Math.PI / 2);
+      this.tractor2 = this.mesh(M.tractor('#2a63a8', '#1f4c82'), -26, 0, 7.4);
 
       // Rauch aus dem Schornstein
       this.smoke = Array.from({ length: 5 }, (_, i) => {
@@ -187,7 +205,7 @@
       });
     }
     buildPens() {
-      const roofs = { huhn: '#d23a2e', kuh: '#2a7fa8', schaf: '#ffc928', schwein: '#e07b92' };
+      const roofs = { huhn: '#d23a2e', kuh: '#2a7fa8', schaf: '#ffc928', schwein: '#e07b92', ziege: '#3aa8a0' };
       this.pens = {};
       for (const a in PENS) {
         const [x, z] = PENS[a], g = new T.Group();
@@ -195,13 +213,14 @@
         const add = (geo, px = 0, pz = 0) => { const m = new T.Mesh(geo, this.mat); m.position.set(px, 0, pz); m.castShadow = m.receiveShadow = true; g.add(m); return m; };
         add(M.part(M.box, a === 'schwein' ? '#a9784d' : '#a5cc62', { p: [0, 0.02, 0], s: [PEN_W, 0.08, PEN_D] }));
         add(M.fence(PEN_W, PEN_D)); add(M.shed(roofs[a]), -1.9, -2.2); add(M.trough(), 2.1, -2.6);
-        const food = add(M.part(M.box, { weizen: '#f4c63d', mais: '#ffc21f', gerste: '#e6c877', hafer: '#f3e3b3' }[ANIMALS[a].feed], { p: [0, 0.44, 0], s: [1.6, 0.1, 0.42] }), 2.1, -2.6);
+        const food = add(M.part(M.box, { weizen: '#f4c63d', mais: '#ffc21f', gerste: '#e6c877', hafer: '#f3e3b3', apfel: '#e0322b' }[ANIMALS[a].feed], { p: [0, 0.44, 0], s: [1.6, 0.1, 0.42] }), 2.1, -2.6);
         this.pens[a] = { group: g, food, geo: M.animals[a](), list: [] };
       }
     }
     syncPens() {
       for (const a in this.pens) {
         const p = this.pens[a], s = this.sim.s.pens[a];
+        p.group.visible = this.sim.owns(...PENS[a]);
         while (p.list.length < s.n) {
           const m = new T.Mesh(p.geo, this.mat);
           m.castShadow = true;
@@ -264,7 +283,7 @@
       this.chips.instanceColor.needsUpdate = true;
     }
     react(e) {
-      const pal = { weizen: ['#f4c63d', '#dcab3a'], mais: ['#ffc21f', '#68a83c'], gerste: ['#e6c877', '#f3dd9d'], hafer: ['#f3e3b3', '#d9c489'], roggen: ['#c8904a', '#b98a4a'] };
+      const pal = { weizen: ['#f4c63d', '#dcab3a'], mais: ['#ffc21f', '#68a83c'], gerste: ['#e6c877', '#f3dd9d'], hafer: ['#f3e3b3', '#d9c489'], roggen: ['#c8904a', '#b98a4a'], apfel: ['#e0322b', '#4b9a3c'], kuerbis: ['#f08a1d', '#4f9b45'], honig: ['#ffd23c', '#f5a623'], sonnenblume: ['#ffc91f', '#5b3a1e'], traube: ['#6d3fa0', '#5fae3c'] };
       if (e.type === 'cut') this.burst(fieldPos(e.field), pal[FIELD_CROPS[e.field]]);
       if (e.type === 'fish') this.burst({ x: POND[0], z: POND[1] }, ['#d6f0ff', '#57b8cf'], 22);
       if (e.type === 'built') { const p = this.crowd.list.find((q) => q.id === e.id); if (p) this.burst(p, ['#ffc928', '#ffffff', '#d23a2e'], 34); }
@@ -283,13 +302,14 @@
     frameAll() { this.goal.dist = this.w / this.h < 0.9 ? 45 : 40; this.view.dist = this.goal.dist; }
     // Kamera bleibt bei der Spielfigur
     follow(x, z, now = false) {
-      Object.assign(this.goal, { x: clamp(x, -19, 19), z: clamp(z + (this.w / this.h < 0.9 ? 1.5 : 0.6), -14, 18) });
+      const b = this.sim.s.built;
+      Object.assign(this.goal, { x: clamp(x, b.area_west ? -39 : -20, b.area_east ? 41 : 21), z: clamp(z + (this.w / this.h < 0.9 ? 1.5 : 0.6), -14, b.area_south ? 31 : 19) });
       if (now) Object.assign(this.view, this.goal);
     }
     zoomBy(f) { this.goal.dist = clamp(this.goal.dist * f, 26, 82); }
     lookAt(x, z, dist) { Object.assign(this.goal, { x, z, dist }); }
     project(v, out) { const p = this.v || (this.v = new T.Vector3()); p.copy(v).project(this.camera); out.x = (p.x * 0.5 + 0.5) * this.w; out.y = (-p.y * 0.5 + 0.5) * this.h; return out; }
-    fieldAt(x, z) { for (let i = 0; i < 9; i++) { const p = fieldPos(i); if (Math.abs(x - p.x) < 2.9 && Math.abs(z - p.z) < 2.9) return i; } return -1; }
+    fieldAt(x, z) { for (let i = 0; i < FIELD_CROPS.length; i++) { const p = fieldPos(i); if (Math.abs(x - p.x) < 2.9 && Math.abs(z - p.z) < 2.9) return i; } return -1; }
     // Punkt am Boden unter dem Finger
     ground(px, py) {
       const ray = this.ray || (this.ray = new T.Raycaster());
@@ -301,7 +321,8 @@
     update(dt) {
       const s = this.sim.s, t = (this.time += dt);
       if (!calm) this.uTime.value = t;
-      for (let i = 0; i < 9; i++) this.syncField(i);
+      for (let i = 0; i < FIELD_CROPS.length; i++) this.syncField(i);
+      for (const a in this.areas) for (const m of this.areas[a]) m.visible = !!s.built['area_' + a] === !!m.userData.own;
       this.syncPens(); this.dock.visible = !!s.built.dock;
       const v = this.view, g = this.goal, k = calm ? 1 : 1 - Math.exp(-dt * 9);
       for (const n of ['x', 'z', 'dist', 'yaw']) v[n] += (g[n] - v[n]) * k;
@@ -332,6 +353,7 @@
       this.rain.visible = this.wet > 0.05;
       this.rain.material.opacity = 0.55 * this.wet;
       if (!calm) this.rain.position.y = -((t * 24) % 26) * 0.5;
+      this.rain.position.x = this.view.x; this.rain.position.z = this.view.z;
       this.renderer.render(this.scene, this.camera);
     }
     light(clock) {
@@ -344,7 +366,10 @@
       this.sun.intensity = (0.7 + 1.9 * sun) * (1 - gray * 0.5);
       this.hemi.color.copy(c.hemiNight).lerp(c.hemiDay, sun);
       this.hemi.intensity = 1.75 + 0.15 * sun;
-      this.sun.position.set(-24 + 18 * Math.sin(day * 6.283), 40, 20);
+      // Licht wandert in groben Schritten mit, damit die Schatten nicht flimmern
+      const sx = Math.round(this.view.x / 8) * 8, sz = Math.round(this.view.z / 8) * 8;
+      this.sun.target.position.set(sx, 0, sz);
+      this.sun.position.set(sx - 24 + 18 * Math.sin(day * 6.283), 40, sz + 20);
       this.glow.emissiveIntensity = 1 - sun;
       this.cloudMat.color.copy(sky).lerp(c.white, 0.35 + 0.45 * sun * (1 - gray * 0.6));
     }
