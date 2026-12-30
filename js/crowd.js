@@ -13,17 +13,18 @@
       this.pool = {};
       const geo = M.goods();
       for (const id of [...Object.keys(ITEMS), 'geld']) {
-        const m = new T.InstancedMesh(geo[id], world.mat, id === 'geld' ? 130 : ITEMS[id].kg ? 60 : 170);
+        const m = new T.InstancedMesh(geo[id], world.mat, id === 'geld' ? 380 : ITEMS[id].kg ? 60 : 170);
         m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; m.count = 0;
         world.scene.add(m); this.pool[id] = m;
       }
       // Ladenboden, Auslagen, Kasse
       world.mesh(M.shopFloor(), -9.2, 0, 12.6, 0, false);
       this.annex = world.mesh(M.shopFloor(8.4), -23.1, 0, 12.6, 0, false); // Anbau für Ware vom neuen Land
-      world.mesh(M.desk(), MAP.DESK[0], 0, MAP.DESK[1]);
+      const deskGeo = M.desk(), tile = M.shopFloor(2.4);
+      this.tills = MAP.TILLS.map(({ desk: [x, z] }, i) => [world.mesh(deskGeo, x, 0, z), ...(i ? [world.mesh(tile, x, 0, 12.6, 0, false)] : [])]);
       this.stands = {};
       for (const k of KINDS) this.stands[k] = world.mesh(M.stand(k), MAP.STANDS[k][0], 0, MAP.STANDS[k][1]);
-      this.clerk = this.person({ shirt: '#3d7f2d', pants: '#4a4a58', hair: '#e2b74c', apron: true });
+      this.clerks = MAP.TILLS.map((_, i) => this.person({ shirt: '#3d7f2d', pants: '#4a4a58', hair: HAIR[(i + 1) % HAIR.length], skin: SKIN[i % SKIN.length], apron: true }));
       this.helper = this.person({ shirt: '#f59a1b', pants: '#2a63a8', hat: '#e2b74c' });
       this.driver = this.person({ shirt: '#ffffff', pants: '#2a63a8', hat: '#3d7f2d' });
       this.driver2 = this.person({ shirt: '#ffc928', pants: '#4a4a58', hat: '#2a63a8' });
@@ -33,10 +34,10 @@
       this.fillMat = new T.MeshBasicMaterial({ color: '#ffc928', transparent: true, opacity: 0.75, depthWrite: false });
       this.back = new T.MeshBasicMaterial({ color: '#26301c', transparent: true, opacity: 0.28, depthWrite: false });
       this.pads = new Map();
-      this.spot(MAP.CASH, '#ffc928'); this.spot([MAP.DESK[0], MAP.DESK[1] - 1.25], '#ffffff'); this.spot(MAP.LOAD, '#ffffff', 1.3); this.spot(MAP.SILO_SPOT, '#ffffff');
+      MAP.TILLS.forEach((t, i) => { const m = this.spot(t.cash, '#ffc928', i ? 0.8 : 1); if (i) this.tills[i].push(m); }); this.spot([MAP.DESK[0], MAP.DESK[1] - 1.25], '#ffffff'); this.spot(MAP.LOAD, '#ffffff', 1.3); this.spot(MAP.SILO_SPOT, '#ffffff');
       sim.on((e) => {
         if (e.type === 'item') this.flights.push({ item: e.item, from: e.from, to: e.to, t: 0, seed: Math.random() });
-        if (e.type === 'cash') for (let i = 0; i < Math.min(16, 3 + e.sum / 10); i++) this.flights.push({ item: 'geld', from: [MAP.CASH[0], 0.4 + i * 0.05, MAP.CASH[1]], to: 'player', t: -i * 0.035, seed: Math.random() });
+        if (e.type === 'cash') for (let i = 0; i < Math.min(16, 3 + e.sum / 10); i++) this.flights.push({ item: 'geld', from: [e.at[0], 0.4 + i * 0.05, e.at[1]], to: 'player', t: -i * 0.035, seed: Math.random() });
         if (e.type === 'pay') this.flights.push({ item: 'geld', from: 'player', to: [e.x, 0.1, e.z], t: 0, seed: Math.random() });
         if (this.flights.length > 90) this.flights.splice(0, this.flights.length - 90);
       });
@@ -44,6 +45,7 @@
     spot([x, z], color, s = 1) {
       const m = new T.Mesh(this.padGeo.frame, new T.MeshBasicMaterial({ color, transparent: true, opacity: 0.75 }));
       m.position.set(x, 0.075, z); m.scale.setScalar(s); this.world.scene.add(m);
+      return m;
     }
     person(look) {
       const g = new T.Group(), f = M.person(look);
@@ -99,8 +101,11 @@
         const f = this.world.pens[a].food;
         f.visible = p.food > 0; f.position.y = -0.22 + (p.food / TROUGH) * 0.24;
       }
-      const bills = Math.min(96, Math.ceil(s.cash / 6));
-      for (let i = 0; i < bills; i++) this.put('geld', MAP.CASH[0] - 0.42 + (i % 3) * 0.42, 0.1 + Math.floor(i / 12) * 0.1, MAP.CASH[1] - 0.45 + (Math.floor(i / 3) % 4) * 0.28);
+      MAP.TILLS.forEach(({ cash: [x, z] }, n) => {
+        const bills = Math.min(n ? 48 : 96, Math.ceil(g.cashAt(n) / 6));
+        for (let i = 0; i < bills; i++) this.put('geld', x - 0.42 + (i % 3) * 0.42, 0.1 + Math.floor(i / 12) * 0.1, z - 0.45 + (Math.floor(i / 3) % 4) * 0.28);
+        if (n) for (const m of this.tills[n]) m.visible = n < g.tills;
+      });
       // Spieler
       const P = this.player, fly = this.flights.filter((f) => f.to === 'player' && f.item !== 'geld').length;
       if (P) this.stack(s.carry, P.x, P.y, P.z, P.face, 1.2, 1, fly);
@@ -119,8 +124,13 @@
       }
       for (const [id, p] of this.people) if (!seen.has(id)) { this.world.scene.remove(p.group); Object.values(p.geos).forEach((q) => q.dispose()); this.people.delete(id); }
       // Personal
-      this.clerk.group.visible = s.up.clerk > 0;
-      if (s.up.clerk) { this.walkPose(this.clerk, MAP.DESK[0], 0.08, MAP.DESK[1] - 0.95, -Math.PI / 2, 0, dt, false); if (g.serveT > 0) this.clerk.arms.forEach((a, i) => (a.rotation.z = 1 + Math.sin(t * 16 + i * 2) * 0.4)); }
+      this.clerks.forEach((c, n) => {
+        const [x, z] = MAP.TILLS[n].desk;
+        c.group.visible = s.up.clerk > 0 && n < g.tills;
+        if (!c.group.visible) return;
+        this.walkPose(c, x, 0.08, z - 0.95, -Math.PI / 2, 0, dt, false);
+        if (g.serving[n] > 0) c.arms.forEach((a, i) => (a.rotation.z = 1 + Math.sin(t * 16 + i * 2) * 0.4));
+      });
       const h = g.workers.helper; this.helper.group.visible = s.up.helper > 0;
       if (s.up.helper) { const p = this.helper; if (p.x === undefined) Object.assign(p, { x: h.x, z: h.z, face: 0 }); this.glide(p, h, h.moving ? Math.atan2(-h.dz, h.dx) : p.face, dt, h.carry.length > 0); this.stack(h.carry, p.x, 0.05, p.z, p.face); }
       for (const [u, m, p] of [['tractor', this.world.tractor, this.driver], ['tractor2', this.world.tractor2, this.driver2]]) {

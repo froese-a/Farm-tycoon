@@ -112,7 +112,7 @@
       for (const c of g.customers) if (c.st === 'walk' && c.want.length && !c.path.length && !g.stock(c.want[0][0])) add('c' + c.id, c.x, 2.35, c.z, 'say', icon(c.want[0][0] === 'fisch' ? 'karpfen' : c.want[0][0]));
       if (s.order && this.world.truckT < 0) add('truck', MAP.TRUCK[0], 2.9, MAP.TRUCK[1], 'order', `${s.order.want.map(([k, n, h]) => `<i class="${h >= n ? 'ok' : ''}">${icon(k === 'fisch' ? 'karpfen' : k)}${h}/${n}</i>`).join('')}<b>${coin(s.order.pay)}</b>`);
       add('silo', MAP.SILO_SPOT[0], 0.9, MAP.SILO_SPOT[1] + 0.6, 'sign', 'Rest für halben Preis');
-      if (s.cash) add('cash', MAP.CASH[0], 1.3, MAP.CASH[1], 'cash', coin(s.cash));
+      MAP.TILLS.forEach((t, i) => { const n = g.cashAt(i); if (n) add('cash' + i, t.cash[0], i ? 0.45 : 1.3, i ? t.desk[1] + 0.4 : t.cash[1], 'cash', coin(n)); /* vorn am Tresen, damit niemand verdeckt wird */ });
       if (g.free < 1) add('me', this.player.x, 3.1 + g.cap * 0.13, this.player.z, 'full', 'Korb voll');
       return out;
     }
@@ -148,9 +148,10 @@
       if (e.type === 'item') { if (e.to === 'player') Sound.pop(this.sim.s.carry.length); else if (e.from === 'player') Sound.pop(this.sim.s.carry.length, true); }
       if (e.type === 'pay') Sound.pop(3);
       if (e.type === 'cash') { Sound.play('sell'); this.float(me.x, 2.6, me.z, `+${coin(e.sum)}`); }
-      if (e.type === 'sale') { Sound.play('coin'); this.float(MAP.CASH[0], 1.8, MAP.CASH[1], `+${coin(e.sum)}`); }
+      if (e.type === 'sale') { Sound.play('coin'); this.float(e.at[0], 1.8, e.at[1], `+${coin(e.sum)}`); }
       if (e.type === 'built') Sound.play('upgrade');
       if (e.type === 'built' && e.id === 'land') this.news(`<b>Neuland ${this.sim.s.land} gehört dir</b>Kunden zahlen jetzt ${Math.round(this.sim.bonus * 100 - 100)} % mehr`, true, 4200);
+      if (e.type === 'till') this.news(`<b>Neue Kasse eröffnet</b>Du hast jetzt ${e.n} Kassen`, true, 4200);
       if (e.type === 'fish') Sound.play('fish');
       if (e.type === 'fail') { Sound.play('fail'); this.news(e.text); }
       if (e.type === 'deliver') { Sound.play('deliver'); this.news(`<b>Lieferung unterwegs</b>${fmt(e.sum)} Münzen verdient`, true); }
@@ -203,6 +204,7 @@
       const g = this.sim, s = g.s, q = g.questInfo(), n = (k) => fmt(s.stats[k] || 0);
       return `<h3>${s.quest < QUESTS.length ? `Ziel ${s.quest + 1} von ${QUESTS.length}` : `Ziel ${s.quest + 1}`}</h3><p>${q.text}${q.plain ? '' : ` (${fmt(q.have)}/${fmt(q.goal)})`}. Belohnung: ${fmt(q.money)} Münzen</p>
         <h3>Im Hofladen</h3><div class="want">${g.kinds().map((k) => `<span>${icon(k === 'fisch' ? 'karpfen' : k)}${g.stock(k)}/${SHELF} ${kindName(k)}</span>`).join('')}</div>
+        <h3>Deine Kassen</h3><p>${this.tillText()}</p>
         <h3>Dein Land</h3><p>${Object.entries({ west: 'Obstwiese im Westen', east: 'Ostweide', south: 'Südland hinter der Straße' }).map(([a, t]) => `${t}: ${s.built['area_' + a] ? 'gehört dir' : `${fmt(Farm.BUILDS['area_' + a].cost)} Münzen`}`).join('<br>')}${s.built.area_south ? `<br>Neuland: ${fmt(s.land)} gekauft, Kunden zahlen ${fmt(g.bonus * 100 - 100)} % mehr` : ''}</p><p>Nach dem Südland kannst du ohne Ende Neuland kaufen. Jedes bringt ${MAP.LAND.row} Felder und ${MAP.LAND.bonus * 100} % höhere Preise.</p>
         <h3>Fischalbum</h3><div class="album">${Object.keys(FISH).map((f) => { const a = s.album[f]; return `<div class="${a ? '' : 'unseen'}">${icon(f)}${a ? FISH[f].name : 'Unbekannt'}<small>${a ? `${fmt(a.n)}-mal, bis ${a.max.toLocaleString('de-DE')} kg` : FISH[f].rod ? `ab Angel ${FISH[f].rod + 1}` : 'noch nicht gefangen'}</small></div>`; }).join('')}</div>
         <h3>Dein Hof in Zahlen</h3><p>Münzen verdient: ${n('earned')}<br>Kunden bedient: ${n('served')}<br>Lieferungen: ${n('orders')}<br>Fische gefangen: ${n('fish')}</p>
@@ -210,6 +212,12 @@
         <p>Lauf durch reife Felder, um zu ernten. Trag das Getreide zu seiner Auslage im Hofladen oder zu den Tieren. Steh an der Kasse, um Kunden zu bedienen, und hol dir das Geld daneben ab. Auf gestrichelten Plätzen bleibst du kurz stehen, um zu kaufen. Beim Drüberlaufen wird kein Geld ausgegeben.</p>
         <p>Übrige Ware nimmt der Landhandel am Silo zum halben Preis. Mit Personal läuft der Hof bis zu 8 Stunden weiter, wenn das Spiel zu ist.</p>
         ${this.konto()}${this.resetBox()}<h3>Einstellungen</h3><div class="row"><button class="btn light" data-act="sound">Ton ist ${s.sound ? 'an' : 'aus'}</button></div>`;
+    }
+    tillText() {
+      const g = this.sim, n = g.tills, all = MAP.TILLS.length, next = MAP.TILLS[n];
+      if (!g.s.up.clerk) return 'Du hast 1 Kasse. Mit einem Kassierer und mehr Land kommen weitere dazu.';
+      const need = next && (typeof next.need === 'number' ? `Neuland ${next.need}` : { area_west: 'der Obstwiese', area_east: 'der Ostweide', area_south: 'dem Südland' }[next.need]);
+      return `Du hast ${n} von ${all} Kassen.${next ? ` Die nächste kommt mit ${need}.` : ''}${n > 1 ? ' Das Geld liegt jeweils hinter der Kasse.' : ''}`;
     }
     resetBox() {
       const s = this.sim.s, inKonto = window.GamesKonto && window.GamesKonto.angemeldet();
@@ -225,7 +233,7 @@
     }
     zurueck() {
       const r = this.away;
-      return `<p>Du warst ${dur(r.seconds)} weg.</p>${r.served ? `<div class="item">${iconSpan('muenze')}<div><strong>${fmt(r.cash)} Münzen liegen an der Kasse</strong><small>Dein Personal hat ${fmt(r.served)} Kunden bedient.</small></div></div>` : '<p>Stell einen Kassierer ein, dann verdienst du auch, wenn du nicht da bist.</p>'}<p></p><button class="btn" data-act="close">An die Arbeit</button>`;
+      return `<p>Du warst ${dur(r.seconds)} weg.</p>${r.served ? `<div class="item">${iconSpan('muenze')}<div><strong>${fmt(r.cash)} Münzen liegen an ${this.sim.tills > 1 ? 'deinen Kassen' : 'der Kasse'}</strong><small>Dein Personal hat ${fmt(r.served)} Kunden bedient.</small></div></div>` : '<p>Stell einen Kassierer ein, dann verdienst du auch, wenn du nicht da bist.</p>'}<p></p><button class="btn" data-act="close">An die Arbeit</button>`;
     }
     welcome(r) { this.away = r; this.open('zurueck'); }
   }
