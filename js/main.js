@@ -51,10 +51,24 @@
     beiAenderung: () => ui.refresh(true),
   });
 
-  let last = Date.now(), tick = 0, saveT = 0;
+  // Pause: Wer sich so viele Sekunden nicht bewegt und nichts antippt, hält das Spiel an
+  const PAUSE = 15;
+  let last = Date.now(), tick = 0, saveT = 0, idle = 0, paused = false, owed = 0;
+  const pause = (on) => {
+    paused = on; document.getElementById('pause').hidden = !on;
+    if (on) return save();
+    if (owed) away(owed); // Bildschirm aus oder anderer Tab zählt wie sonst auch als weg
+    owed = 0;
+  };
+  const awake = () => { idle = 0; if (paused) pause(false); };
+  for (const n of ['pointerdown', 'keydown', 'wheel']) addEventListener(n, awake, { capture: true, passive: true });
   function frame() {
     const now = Date.now(), gone = Math.max(0, (now - last) / 1000);
     last = now;
+    if (paused) {
+      if (gone > 5) owed += gone;
+      return requestAnimationFrame(frame);
+    }
     if (gone > 5) away(gone); else for (let t = gone; t > 0; t -= 0.1) sim.step(Math.min(0.1, t));
     const dt = Math.min(gone, 0.1);
     fishing.update(dt);
@@ -65,11 +79,14 @@
     ui.countMoney(dt);
     if ((tick += dt) > 0.25) { tick = 0; ui.refresh(); }
     if ((saveT += gone) > 5) { saveT = 0; save(); }
+    // Lange Lücken sind keine Bedenkzeit vor dem Bildschirm
+    idle = player.still === 0 || fishing.stage === 'reel' ? 0 : idle + (gone > 5 ? 0 : gone);
+    if (idle >= PAUSE) pause(true);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
-  addEventListener('resize', () => world.resize());
+  addEventListener('resize', () => { world.resize(); if (paused) { world.update(0); ui.placeMarks(); } });
   addEventListener('pagehide', save);
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
-  window.game = { sim, world, player, ui, fishing };
+  window.game = { sim, world, player, ui, fishing, get paused() { return paused; } };
 })();
