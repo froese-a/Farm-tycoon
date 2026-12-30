@@ -20,6 +20,8 @@ Der Spielstand liegt im Browser (`localStorage`). Wer sich mit dem [Games-Konto]
 
 ## Bedienung
 
+Nach 15 Sekunden ohne Bewegung oder Eingabe macht das Spiel Pause. Antippen oder Loslaufen setzt es fort.
+
 Handy: mit dem Daumen ziehen, um zu laufen, oder auf eine Stelle tippen. Zwei Finger zoomen. Computer: `WASD`, Pfeiltasten oder gezogene Maus, Mausrad zum Zoomen, `E` zum Angeln, `H` für das Hofbuch.
 
 ## Aufbau

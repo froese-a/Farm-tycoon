@@ -77,6 +77,11 @@ i { font-style: normal; }
 #go:active { transform: translateY(4px); }
 
 /* Fenster */
+/* Lässt Berührungen durch, damit das Antippen gleich weiterspielt */
+#pause { position: fixed; inset: 0; z-index: 7; display: grid; place-items: center; padding: 16px; background: #26301c80; pointer-events: none; }
+#pause[hidden] { display: none; }
+#pause > div { padding: 18px 26px; border-radius: 16px; background: var(--paper); color: var(--ink); text-align: center; box-shadow: 0 8px 40px #26301c66; }
+#pause b { display: block; font-size: 30px; line-height: 1.2; }
 #sheet, #fishing { position: fixed; background: var(--paper); z-index: 5; box-shadow: 0 8px 40px #26301c66; animation: slide .22s ease-out; }
 #sheet { right: 0; top: 0; bottom: 0; width: min(430px, 100vw); display: flex; flex-direction: column; }
 @keyframes slide { from { transform: translateX(40px); opacity: 0; } }

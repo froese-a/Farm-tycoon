@@ -210,7 +210,7 @@
         <h3>Dein Hof in Zahlen</h3><p>Münzen verdient: ${n('earned')}<br>Kunden bedient: ${n('served')}<br>Lieferungen: ${n('orders')}<br>Fische gefangen: ${n('fish')}</p>
         <h3>So geht es</h3><p>Zieh mit dem Daumen, um zu laufen, oder tippe auf eine Stelle. Am Computer gehen auch WASD und die Pfeiltasten.</p>
         <p>Lauf durch reife Felder, um zu ernten. Trag das Getreide zu seiner Auslage im Hofladen oder zu den Tieren. Steh an der Kasse, um Kunden zu bedienen, und hol dir das Geld daneben ab. Auf gestrichelten Plätzen bleibst du kurz stehen, um zu kaufen. Beim Drüberlaufen wird kein Geld ausgegeben.</p>
-        <p>Übrige Ware nimmt der Landhandel am Silo zum halben Preis. Mit Personal läuft der Hof bis zu 8 Stunden weiter, wenn das Spiel zu ist.</p>
+        <p>Übrige Ware nimmt der Landhandel am Silo zum halben Preis. Mit Personal läuft der Hof bis zu 8 Stunden weiter, wenn das Spiel zu ist. Bewegst du dich 15 Sekunden nicht, macht das Spiel Pause.</p>
         ${this.konto()}${this.resetBox()}<h3>Einstellungen</h3><div class="row"><button class="btn light" data-act="sound">Ton ist ${s.sound ? 'an' : 'aus'}</button></div>`;
     }
     tillText() {
