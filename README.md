@@ -13,6 +13,7 @@ Du läufst mit deiner Bauernfigur über den Hof. Alles geschieht dort, wo du ste
 - **Angeln:** am Steg auf den Biss warten, anschlagen, den Fisch halten. Die seltenen Arten brauchen eine bessere Angel
 - **Hofladen:** Auslagen füllen, Kunden an der Kasse bedienen, Geld einsammeln, den Lieferwagen beladen
 - **Neues Land:** Obstwiese, Ostweide und Südland dazukaufen, mit Äpfeln, Kürbissen, Ziegen, Honig, Sonnenblumen und Trauben. Danach gibt es ohne Ende weiteres Neuland: jeder Streifen bringt 6 Felder und 25 % höhere Preise
+- **Mehr Kassen:** Mit jedem neuen Gebiet eröffnet eine weitere Kasse mit Kassierer, bis zu 6 Stück
 - **Ausbauen:** auf gestrichelten Plätzen kurz stehen bleiben (Drüberlaufen kostet nichts), um Felder, Ställe, Ausrüstung und Personal zu kaufen
 
 Der Spielstand liegt im Browser (`localStorage`). Wer sich mit dem [Games-Konto](https://github.com/froese-a/games#games-konto) anmeldet (Figur-Symbol oben rechts), hat ihn zusätzlich im Konto und auf jedem Gerät. Mit Personal läuft der Hof bis zu 8 Stunden weiter, wenn das Spiel zu ist.

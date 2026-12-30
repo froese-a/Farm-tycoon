@@ -79,6 +79,23 @@ test('Neuland lässt sich ohne Ende kaufen, bringt Felder und höhere Preise', (
   assert.ok(again.questInfo().text);
 });
 
+test('mit mehr Land kommen weitere Kassen mit eigener Schlange und eigenem Geld dazu', () => {
+  const g = game(); let news = 0; g.on((e) => { if (e.type === 'till') news++; });
+  assert.equal(g.tills, 1);
+  for (const b in BUILDS) if (!g.s.built[b]) g.finish(b);
+  assert.equal(g.tills, 1, 'ohne Kassierer bleibt es bei einer');
+  g.finish('up_clerk'); assert.equal(g.tills, 4);
+  for (let i = 0; i < 5; i++) g.finish('land');
+  assert.equal(g.tills, 6); assert.equal(news, 3);
+  for (let i = 0; i < 6000; i++) { if (i % 50 === 0) for (const k of KINDS) if (k !== 'fisch') g.s.stands[k] = { [k]: 16 }; g.step(0.1); }
+  assert.ok(g.s.cash > 0 && g.s.tills.every((n) => n > 0), JSON.stringify(g.s.tills));
+  const again = new Sim(JSON.parse(JSON.stringify(g.s)));
+  assert.deepEqual(again.s.tills, g.s.tills);
+  const all = g.allCash, m = g.s.money;
+  for (const t of MAP.TILLS) g.act(...t.cash, 0.01, false);
+  assert.equal(g.allCash, 0); assert.ok(g.s.money >= m + all);
+});
+
 test('jede Tierart frisst ihr Getreide und liefert ihr Produkt', () => {
   for (const a in ANIMALS) {
     const g = game(); g.finish('pen_' + a);

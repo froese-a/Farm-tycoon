@@ -75,7 +75,10 @@
   ROWS.forEach((row, r) => row.forEach((k, i) => (STANDS[k] = [-5.2 - i * 2.9, r ? 13.6 : 10.4])));
   const DESK = [-1.2, 12.1], CASH = [1, 11.3], TRUCK = [2.6, 18.2], LOAD = [2.4, 16], POND = [11.5, 13.2], DOCK = [8.9, 8.8], SILO = [-6.4, -15.6], SILO_SPOT = [-6.4, -12.9], DOOR = [-32, 17.2];
   const QUEUE = [[-1.2, 13.4], [-1.2, 14.6], [-1.2, 15.8], [-2.4, 15.8], [-3.6, 15.8], [-4.8, 15.8], [-6, 15.8]];
-  const MAP = { fieldPos, PENS, PEN_W, PEN_D, gate, STANDS, DESK, CASH, TRUCK, LOAD, POND, DOCK, SILO, SILO_SPOT, QUEUE, HOME, AREAS, LAND, landEnd, landCost, fieldAt };
+  // Kassen: die erste steht immer da, die anderen kommen links vom Laden dazu, sobald der Hof groß genug ist
+  const TILLS = [{ desk: DESK, cash: CASH, queue: QUEUE }];
+  ['area_west', 'area_east', 'area_south', 2, 5].forEach((need, i) => { const x = -31 - i * 2.4; TILLS.push({ need, desk: [x, 12.1], cash: [x, 10], queue: [[x, 13.4], [x, 14.6], [x, 15.8]] }); });
+  const MAP = { TILLS, fieldPos, PENS, PEN_W, PEN_D, gate, STANDS, DESK, CASH, TRUCK, LOAD, POND, DOCK, SILO, SILO_SPOT, QUEUE, HOME, AREAS, LAND, landEnd, landCost, fieldAt };
 
   const YIELD = 8, SHELF = 16, TROUGH = 10, PEN_OUT = 12, PEN_MAX = 6;
   const UPGRADES = {
@@ -139,7 +142,7 @@
 
   function newState() {
     const s = {
-      v: 2, money: 0, clock: 60, fields: [], built: { field0: 1 }, paid: {}, pens: {}, stands: {}, carry: [], cash: 0,
+      v: 2, money: 0, clock: 60, fields: [], built: { field0: 1 }, paid: {}, pens: {}, stands: {}, carry: [], cash: 0, tills: TILLS.slice(1).map(() => 0),
       up: {}, order: null, orderT: 20, quest: 0, stats: {}, album: {}, land: 0, rain: 0, rainIn: 150, sound: true, saved: 0,
     };
     for (let i = 0; i < FIELD_CROPS.length; i++) s.fields.push({ g: i ? 0 : 1, n: i ? 0 : YIELD });
@@ -175,6 +178,7 @@
     if (raw.v === 1) return repair(fromV1(raw));
     if (raw.v !== 2) return s;
     for (const k of ['money', 'clock', 'cash', 'orderT', 'rain', 'rainIn']) s[k] = num(raw[k], s[k]);
+    s.tills = s.tills.map((v, i) => num(raw.tills && raw.tills[i], 0));
     s.saved = num(raw.saved, 0, 1e15); // Zeitstempel in Millisekunden
     // Ältere Stände (erkennbar an foxIn) hatten an Stelle 15 ein Ziel mehr
     s.land = raw.built && raw.built.area_south ? int(raw.land, 1e4) : 0;
@@ -198,7 +202,7 @@
   class Sim {
     constructor(state, rng = Math.random) {
       this.rng = rng; this.s = repair(state); this.listeners = []; this.quiet = false;
-      this.customers = []; this.nextCustomer = 2; this.ids = 1; this.serveT = 0; this.pad = null; this.bought = false; this.tick = 0;
+      this.customers = []; this.nextCustomer = 2; this.ids = 1; this.serving = TILLS.map(() => 0); this.pad = null; this.bought = false; this.tick = 0;
       this.player = null; // [x, z], solange jemand spielt
       this.workers = {
         tractor: { x: -1, z: -8, carry: [], path: [], st: 'idle', speed: 5.5 },
@@ -223,6 +227,10 @@
       if (CROPS[k]) return FIELD_CROPS.some((c, i) => c === k && b['field' + i]) || LAND_CROPS.slice(0, this.s.land).some((c) => c.includes(k));
       return Object.keys(ANIMALS).some((a) => ANIMALS[a].gives === k && b['pen_' + a]);
     }
+    // So viele Kassen sind besetzt. Ab der zweiten braucht es den Kassierer, er bringt Kollegen mit.
+    get tills() { const s = this.s; return s.up.clerk ? TILLS.filter((t) => !t.need || (typeof t.need === 'number' ? s.land >= t.need : s.built[t.need])).length : 1; }
+    cashAt(i) { return i ? this.s.tills[i - 1] : this.s.cash; }
+    get allCash() { return this.s.cash + sum(this.s.tills); }
     hasField(i) { return i < BASE ? !!this.s.built['field' + i] : i < this.s.fields.length; }
     // Jedes Neuland macht den Hof bekannter, dafür zahlen alle mehr
     get bonus() { return 1 + LAND.bonus * this.s.land; }
@@ -259,7 +267,7 @@
       while ((q = questAt(s.quest)) && (s.stats[q.stat] || 0) >= q.goal) { s.quest++; s.money += q.money; this.emit('quest', { text: q.text, money: q.money }); }
     }
     finish(id) {
-      const s = this.s;
+      const s = this.s, tills = this.tills;
       delete s.paid[id];
       if (id.startsWith('up_')) { const u = id.slice(3); s.up[u]++; this.count('u_' + u); }
       else if (id.startsWith('more_')) { s.pens[id.slice(5)].n++; this.count('animals'); }
@@ -274,6 +282,7 @@
         this.count('b_' + id);
       }
       this.emit('built', { id });
+      if (this.tills > tills) this.emit('till', { n: this.tills });
     }
 
     // ---- Ware bewegen; from/to sind Orte für die Flugbahn ----
@@ -302,11 +311,13 @@
         this.emit('pay', { x: pad.x, z: pad.z });
         if (s.paid[pad.id] >= pad.cost) { this.bought = true; this.finish(pad.id); }
       }
-      if (s.cash > 0 && dist(me, CASH) < 1.6) {
-        const n = s.cash;
-        s.cash = 0; s.money += n;
-        this.emit('cash', { sum: n }); this.count('earned', n); this.count('cashed');
-      }
+      TILLS.forEach((t, i) => {
+        const n = this.cashAt(i);
+        if (!n || dist(me, t.cash) >= 1.6) return;
+        if (i) s.tills[i - 1] = 0; else s.cash = 0;
+        s.money += n;
+        this.emit('cash', { sum: n, at: t.cash }); this.count('earned', n); this.count('cashed');
+      });
       this.tick -= dt;
       if (this.tick > 0) return;
       this.tick = 0.075;
@@ -376,13 +387,19 @@
     next(c) {
       while (c.want.length) { const w = c.want[0]; if (w[1] > 0 && this.open(w[0])) return this.walk(c, w[0]); c.want.shift(); }
       if (!c.got.length) return this.leave(c);
-      c.st = 'queue'; c.path = c.lane ? [[c.gx, 12], [c.gx, 15.4]] : []; c.lane = false;
-      this.line().includes(c) || (c.no = this.ids++);
+      // zur Kasse mit der kürzesten Schlange, bei Gleichstand zur nächsten
+      const load = (t) => this.line(t).length / TILLS[t].queue.length + Math.abs(TILLS[t].desk[0] - c.x) * 0.002;
+      c.till = 0;
+      for (let t = 1; t < this.tills; t++) if (load(t) < load(c.till)) c.till = t;
+      c.st = 'queue'; c.path = c.lane ? [[c.gx, 12], [c.gx, 15.4]] : []; c.lane = false; c.no = this.ids++;
+      if (c.till) c.path.push([TILLS[c.till].desk[0], 16.2]);
     }
-    line() { return this.customers.filter((c) => c.st === 'queue').sort((a, b) => a.no - b.no); }
-    leave(c) { c.st = 'leave'; c.path = c.lane ? [[c.gx, 12], [c.gx, 15.4], DOOR] : [[c.x - 1, 16.6], DOOR]; c.lane = false; }
+    line(till = 0) { return this.customers.filter((c) => c.st === 'queue' && c.till === till).sort((a, b) => a.no - b.no); }
+    // Mit der Obstwiese ist der Rand des Hofs weiter weg
+    get door() { return this.s.built.area_west ? [-47, DOOR[1]] : DOOR; }
+    leave(c) { const DOOR = this.door; c.st = 'leave'; c.path = c.lane ? [[c.gx, 12], [c.gx, 15.4], DOOR] : [[c.x - 1, 16.6], DOOR]; c.lane = false; }
     spawn() {
-      const kinds = this.kinds(), stocked = kinds.filter((k) => this.stock(k)), pool = stocked.length ? stocked.slice() : kinds.slice(0, 1), want = [];
+      const DOOR = this.door, kinds = this.kinds(), stocked = kinds.filter((k) => this.stock(k)), pool = stocked.length ? stocked.slice() : kinds.slice(0, 1), want = [];
       for (let n = 1 + Math.floor(this.rng() * Math.min(3, pool.length)); n > 0; n--) want.push([pool.splice(Math.floor(this.rng() * pool.length), 1)[0], 1 + Math.floor(this.rng() * 3)]);
       const c = { id: this.ids++, x: DOOR[0] + this.rng() * 2, z: DOOR[1], want, got: [], lane: false, speed: 3.3 + this.rng() };
       this.customers.push(c);
@@ -401,10 +418,15 @@
     shop(dt) {
       const s = this.s;
       if ((this.nextCustomer -= dt) <= 0) {
-        this.nextCustomer = Math.max(1.3, 6 - 0.45 * Math.min(9.5, this.kinds().length) - 0.07 * Math.max(0, this.kinds().length - 9.5)) * (0.7 + this.rng() * 0.6);
-        if (this.customers.length < 20 && this.line().length < QUEUE.length) this.spawn();
+        this.nextCustomer = Math.max(1.3, 6 - 0.45 * Math.min(9.5, this.kinds().length) - 0.07 * Math.max(0, this.kinds().length - 9.5)) * (0.7 + this.rng() * 0.6) / (1 + 0.2 * (this.tills - 1));
+        if (this.customers.length < 17 + 3 * this.tills && TILLS.some((t, i) => i < this.tills && this.line(i).length < t.queue.length)) this.spawn();
       }
-      this.line().forEach((c, i) => { if (!c.lane && (!c.path.length || c.q !== i)) { const p = QUEUE[Math.min(i, QUEUE.length - 1)]; if (Math.hypot(c.x - p[0], c.z - p[1]) > 0.05) c.path = [...(c.path.length > 1 ? c.path.slice(0, -1) : c.path.length && c.q === undefined ? c.path : []), p]; c.q = i; } });
+      TILLS.forEach(({ queue }, t) => this.line(t).forEach((c, i) => {
+        if (c.lane || (c.path.length && c.q === i)) return;
+        const p = queue[Math.min(i, queue.length - 1)];
+        if (Math.hypot(c.x - p[0], c.z - p[1]) > 0.05) c.path = [...(c.path.length > 1 ? c.path.slice(0, -1) : c.path.length && c.q === undefined ? c.path : []), p];
+        c.q = i;
+      }));
       for (const c of this.customers) {
         const there = this.go(c, dt);
         if (c.st === 'walk' && there) {
@@ -414,16 +436,18 @@
           else if (c.wait > 9) { w[1] = 0; c.sad = !c.got.length; this.next(c); }
         }
       }
-      const first = this.line()[0], me = this.player, staffed = s.up.clerk || (me && Math.abs(me[0] - DESK[0]) < 1.6 && me[1] > 9.6 && me[1] < 12);
-      this.waiting = !!first && !first.path.length && !staffed;
-      if (first && !first.path.length && Math.hypot(first.x - QUEUE[0][0], first.z - QUEUE[0][1]) < 0.2 && staffed) {
-        if ((this.serveT += dt) > 0.8) {
-          this.serveT = 0;
-          const total = first.got.reduce((a, i) => a + this.price(i), 0);
-          s.cash += total; first.paid = true;
-          this.emit('sale', { sum: total }); this.count('served'); this.leave(first);
-        }
-      } else this.serveT = 0;
+      const me = this.player;
+      TILLS.forEach(({ queue, desk }, t) => {
+        const first = this.line(t)[0], staffed = s.up.clerk || (me && Math.abs(me[0] - desk[0]) < 1.6 && me[1] > 9.6 && me[1] < 12), ready = !!first && !first.path.length;
+        if (!t) this.waiting = ready && !staffed;
+        if (!ready || !staffed || Math.hypot(first.x - queue[0][0], first.z - queue[0][1]) >= 0.2) { this.serving[t] = 0; return; }
+        if ((this.serving[t] += dt) <= 0.8) return;
+        this.serving[t] = 0;
+        const total = first.got.reduce((a, i) => a + this.price(i), 0);
+        if (t) s.tills[t - 1] += total; else s.cash += total;
+        first.paid = true;
+        this.emit('sale', { sum: total, at: TILLS[t].cash }); this.count('served'); this.leave(first);
+      });
       this.customers = this.customers.filter((c) => !(c.st === 'leave' && !c.path.length));
     }
 
@@ -470,7 +494,7 @@
       if (w.carry.length < cap) for (let i = first; i < last; i++) {
         const f = s.fields[i], k = cropOf(i), r = Math.min(room(k), f.n);
         // lohnt sich mehr, je leerer die Auslage und je kürzer der Weg ist
-        const p = fieldPos(i), v = (r * CROPS[k].base * Math.pow(room(k) / SHELF, 3)) / (15 + dist([w.x, w.z], p) + dist(p, STANDS[k]));
+        const p = fieldPos(i), v = (r * CROPS[k].base * Math.pow(room(k) / SHELF, 2)) / (15 + dist([w.x, w.z], p) + dist(p, STANDS[k]));
         if (this.hasField(i) && f.g >= 1 && r >= Math.min(4, f.n) && v > score) { best = i; score = v; }
       }
       if (best >= 0) { w.st = 'field'; w.i = best; w.path = this.haul(w, fieldPos(best)); }
@@ -552,11 +576,11 @@
     }
     // Zeit nachholen, während das Spiel zu war (höchstens 8 Stunden). Die Einnahmen warten an der Kasse.
     catchUp(seconds) {
-      const total = clamp(seconds, 0, 8 * 3600), cash = this.s.cash, served = this.s.stats.served || 0;
+      const total = clamp(seconds, 0, 8 * 3600), cash = this.allCash, served = this.s.stats.served || 0;
       this.quiet = true; this.player = null;
       for (let t = total; t > 0; t -= 1) this.step(Math.min(1, t));
       this.quiet = false;
-      return { seconds: total, cash: this.s.cash - cash, served: (this.s.stats.served || 0) - served };
+      return { seconds: total, cash: this.allCash - cash, served: (this.s.stats.served || 0) - served };
     }
   }
 

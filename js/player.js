@@ -35,6 +35,7 @@
       const r = 0.32;
       if (!this.sim.owns(x, z)) return true;
       for (const [a, b, w, d] of WALLS) if (Math.abs(x - a) < w + r && Math.abs(z - b) < d + r) return true;
+      for (let i = 1; i < this.sim.tills; i++) { const [a, b] = MAP.TILLS[i].desk; if (Math.abs(x - a) < 0.95 + r && Math.abs(z - b) < 0.35 + r) return true; }
       for (const k in MAP.STANDS) { const [a, b] = MAP.STANDS[k]; if (this.sim.open(k) && Math.abs(x - a) < 0.85 + r && Math.abs(z - b) < 0.5 + r) return true; }
       for (const [a, b, q] of ROUNDS) if (Math.hypot(x - a, z - b) < q + r) return true;
       if (this.sim.s.built.dock && onDock(x, z, 0.2)) return false;
@@ -108,18 +109,20 @@
       const g = this.sim, q = g.questInfo(), s = g.s;
       if (!q) return null;
       const spot = (id) => { const p = g.pads().find((x) => x.id === id); return p && [p.x, p.z]; };
+      // die Kasse, an der am meisten Geld liegt
+      const cash = () => { let b = 0; MAP.TILLS.forEach((t, i) => { if (g.cashAt(i) > g.cashAt(b)) b = i; }); return g.cashAt(b) ? MAP.TILLS[b].cash : null; };
       const wantPad = q.stat === 'land' ? 'land' : q.stat.startsWith('b_') ? q.stat.slice(2) : q.stat.startsWith('u_') ? 'up_' + q.stat.slice(2) : null;
       if (wantPad) {
         const p = g.pads().find((x) => x.id === wantPad);
         if (p && s.money >= p.left) return [p.x, p.z];
-        if (s.cash > 0) return MAP.CASH; // erst Geld holen
+        if (g.allCash > 0) return cash(); // erst Geld holen
         return p && s.money > 0 ? spot(wantPad) : null;
       }
       if (q.at === 'field') return MAP.fieldPos(0);
       if (q.at === 'field1') return MAP.fieldPos(1);
       if (q.at === 'stand') return s.carry.length ? [MAP.STANDS.weizen[0], MAP.STANDS.weizen[1] - 1.1] : MAP.fieldPos(0);
       if (q.at === 'desk') return [MAP.DESK[0], MAP.DESK[1] - 1.2];
-      if (q.at === 'cash') return s.cash > 0 ? MAP.CASH : null;
+      if (q.at === 'cash') return cash();
       if (q.at === 'huhn') return s.carry.includes('weizen') ? MAP.gate('huhn') : MAP.fieldPos(FIELD_CROPS.indexOf('weizen'));
       if (q.at === 'dock') return DOCK;
       if (q.at === 'truck') return s.order ? MAP.LOAD : null;
